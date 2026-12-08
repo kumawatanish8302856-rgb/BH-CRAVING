@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BH CRAVING</title>
+<meta name="claude:search" content="BH CRAVING is a simple food ordering website. Browse food items with prices, add to cart, enter room number, choose cash or online payment with a QR code, then send the payment screenshot on WhatsApp. Similar to a hostel food delivery page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff8f0;--card:#fff;--text:#2b1d12;--muted:#7a6a5c;--accent:#e8590c;--line:#f0e0d0;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1410;--card:#262019;--text:#f5ebe0;--muted:#b3a393;--accent:#ff8a3d;--line:#3a3128}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
+header{text-align:center;padding:22px 12px 8px}
+h1{margin:0;font-size:28px;color:var(--accent);letter-spacing:1px}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:14px;max-width:900px;margin:auto}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.emoji{font-size:44px}
+.item h3{margin:6px 0 2px;font-size:16px}
+.price{color:var(--accent);font-weight:700;margin-bottom:10px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#fff;font-weight:600}
+button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+.qty{display:flex;align-items:center;justify-content:center;gap:12px}
+.qty button{padding:6px 12px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));display:none;align-items:center;justify-content:space-between;gap:10px}
+#bar.show{display:flex}
+#bar b{font-size:16px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+#ov.show{display:flex}
+.box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%;max-height:90vh;overflow:auto;text-align:center}
+.box h2{margin:0 0 10px;font-size:20px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin:10px 0}
+.row{display:flex;gap:10px;margin-top:10px}.row button{flex:1}
+.sum{text-align:left;font-size:14px;color:var(--muted);margin:6px 0 10px}
+.qr{width:200px;height:200px;margin:10px auto;background:#fff;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;padding:8px;color:#555;font-size:13px}
+.qr img{max-width:100%;max-height:100%}
+.note{background:var(--bg);border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
+a.wa{display:block;text-decoration:none;background:#25d366;color:#fff;font-weight:600;padding:12px;border-radius:10px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>🍔 BH CRAVING</h1><p>Bhook lagi hai? Order karo, room tak aayega!</p></header>
+<div class="grid" id="grid"></div>
+<div id="bar"><span><b id="cnt">0 items</b> · ₹<b id="tot">0</b></span><button onclick="openPay()">Pay Now</button></div>
+<div id="ov"><div class="box" id="box"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ====== SETTINGS (apne hisaab se badlo) ======
+var PHONE = "8302856814";
+var UPI_ID = "8302856814@nyes";        // apni UPI ID -> QR auto banega
+var QR_IMAGE = "";      // ya apne QR ki image ka data/URL yaha daalo
+// =============================================
+var FOOD = [
+ {n:"Burger",p:60,e:"🍔"},{n:"Pizza",p:120,e:"🍕"},{n:"Sandwich",p:50,e:"🥪"},
+ {n:"French Fries",p:40,e:"🍟"},{n:"Momos",p:50,e:"🥟"},{n:"Chowmein",p:70,e:"🍜"},
+ {n:"Maggi",p:40,e:"🍲"},{n:"Cold Drink",p:20,e:"🥤"}
+];
+var cart = {}, room = "", method = "";
+var $ = function(i){return document.getElementById(i)};
+
+function render(){
+  $("grid").innerHTML = FOOD.map(function(f,i){
+    var q = cart[i]||0;
+    var ctl = q ? '<div class="qty"><button class="alt" onclick="chg('+i+',-1)">−</button><b>'+q+'</b><button onclick="chg('+i+',1)">+</button></div>'
+                : '<button onclick="chg('+i+',1)">Add to Cart</button>';
+    return '<div class="item"><div class="emoji">'+f.e+'</div><h3>'+f.n+'</h3><div class="price">₹'+f.p+'</div>'+ctl+'</div>';
+  }).join("");
+  var c=0,t=0;
+  for (var k in cart){ c+=cart[k]; t+=cart[k]*FOOD[k].p; }
+  $("cnt").textContent = c+(c==1?" item":" items");
+  $("tot").textContent = t;
+  $("bar").className = c ? "show" : "";
+}
+function chg(i,d){ cart[i]=(cart[i]||0)+d; if(cart[i]<=0) delete cart[i]; render(); }
+function total(){ var t=0; for(var k in cart) t+=cart[k]*FOOD[k].p; return t; }
+function summary(){ return Object.keys(cart).map(function(k){return FOOD[k].n+" x"+cart[k]}).join(", "); }
+function show(h){ $("box").innerHTML=h; $("ov").className="show"; }
+function closeIt(){ $("ov").className=""; }
+
+function openPay(){
+  show('<h2>Room Number</h2><div class="sum">'+summary()+'<br>Total: <b>₹'+total()+'</b></div>'+
+    '<input id="room" placeholder="Enter room number" value="'+room+'" inputmode="text">'+
+    '<div id="err" style="color:#d33;font-size:13px"></div>'+
+    '<div class="row"><button class="alt" onclick="closeIt()">Cancel</button><button onclick="nextRoom()">Next</button></div>');
+}
+function nextRoom(){
+  var v=$("room").value.trim();
+  if(!v){ $("err").textContent="Room number daalo pehle."; return; }
+  room=v;
+  show('<h2>Payment Method</h2><div class="sum">Room: <b>'+room+'</b> · Total: <b>₹'+total()+'</b></div>'+
+    '<div class="row"><button onclick="done(\'Cash\')">💵 Cash</button><button onclick="done(\'Online\')">📱 Online</button></div>'+
+    '<div class="row"><button class="alt" onclick="openPay()">Back</button></div>');
+}
+function done(m){
+  method=m;
+  var top = m==="Online" ? '<div class="note"><b>Do payment on this QR</b> (₹'+total()+')</div>'+
+      '<div class="qr" id="qr">QR yaha aayega<br>(settings me UPI_ID daalo)</div>' : '<div class="note"><b>Cash on delivery</b> — order aane par ₹'+total()+' do.</div>';
+  var bottom = (m==="Online" ? '<h2 style="font-size:18px">Payment Done ✅</h2>' : '<h2 style="font-size:18px">Order Placed ✅</h2>')+
+    '<div class="note">Is number par <b>screenshot share karo</b>:<br><b id="ph">'+PHONE+'</b><br>Aapka order <b>10 minute</b> me aa jayega.</div>'+
+    '<button class="alt" style="width:100%" onclick="copyNo()" id="cp">📋 Copy Number</button>'+
+    '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/91'+PHONE+'?text='+encodeURIComponent("BH CRAVING order\nRoom: "+room+"\nItems: "+summary()+"\nTotal: Rs "+total()+"\nPayment: "+m)+'">Send on WhatsApp</a>'+
+    '<div class="row"><button class="alt" onclick="newOrder()">New Order</button></div>';
+  show(top+bottom);
+  if(m==="Online") makeQR();
+}
+function makeQR(){
+  var q=$("qr");
+  if(QR_IMAGE){ q.innerHTML='<img src="'+QR_IMAGE+'" alt="QR">'; return; }
+  if(UPI_ID && window.QRCode){
+    q.innerHTML="";
+    new QRCode(q,{text:"upi://pay?pa="+encodeURIComponent(UPI_ID)+"&pn=BH%20CRAVING&am="+total()+"&cu=INR",width:180,height:180});
+  }
+}
+function copyNo(){
+  var b=$("cp");
+  try{ navigator.clipboard.writeText(PHONE).then(function(){b.textContent="✅ Copied"},function(){b.textContent="Number: "+PHONE}); }
+  catch(e){ b.textContent="Number: "+PHONE; }
+}
+function newOrder(){ cart={}; closeIt(); render(); }
+render();
+</script>
+</body>
+</html>
