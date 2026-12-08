@@ -6,46 +6,59 @@
 <meta name="claude:search" content="BH CRAVING is a simple food ordering website. Browse food items with prices, add to cart, enter room number, choose cash or online payment with a QR code, then send the payment screenshot on WhatsApp. Similar to a hostel food delivery page.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#fff8f0;--card:#fff;--text:#2b1d12;--muted:#7a6a5c;--accent:#e8590c;--line:#f0e0d0;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1410;--card:#262019;--text:#f5ebe0;--muted:#b3a393;--accent:#ff8a3d;--line:#3a3128}}
+:root{--bg:#fff8f0;--card:#fff;--text:#2b1d12;--muted:#7a6a5c;--accent:#e8590c;--accent-dark:#c74606;--line:#f0e0d0;--soft:#ffead8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17130f;--card:#241d17;--text:#f8eee3;--muted:#bca997;--accent:#ff9252;--accent-dark:#e87b3b;--line:#3b3027;--soft:#33251b}}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
-header{text-align:center;padding:22px 12px 8px}
-h1{margin:0;font-size:28px;color:var(--accent);letter-spacing:1px}
-header p{margin:4px 0 0;color:var(--muted);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:14px;max-width:900px;margin:auto}
-.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
-.emoji{font-size:44px}
-.item img.p{width:100%;height:110px;object-fit:cover;border-radius:10px}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 50% 0,var(--soft),var(--bg) 430px);color:var(--text);padding:env(safe-area-inset-top,0px) 0 calc(96px + env(safe-area-inset-bottom,0px))}
+header{text-align:center;padding:38px 16px 24px}
+h1{margin:0;font-size:clamp(28px,6vw,42px);color:var(--accent);letter-spacing:.5px}
+header p{margin:8px 0 0;color:var(--muted);font-size:15px}
+main{max-width:1020px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:16px;padding:14px 20px 28px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center;box-shadow:0 5px 18px rgba(67,39,17,.06);transition:transform .18s ease,box-shadow .18s ease}
+.item:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(67,39,17,.1)}
+.emoji{height:112px;display:grid;place-items:center;font-size:62px;background:var(--soft);border-radius:13px}
+.item img.p{width:100%;height:112px;object-fit:cover;border-radius:13px}
 .stk{font-size:12px;color:var(--muted);margin:-6px 0 8px}
 textarea{display:none;width:100%;height:90px;margin-top:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px}
-.item h3{margin:6px 0 2px;font-size:16px}
-.price{color:var(--accent);font-weight:700;margin-bottom:10px}
-button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#fff;font-weight:600}
+.item h3{margin:12px 0 2px;font-size:17px}
+.price{color:var(--accent);font-size:17px;font-weight:750;margin-bottom:12px}
+button{font:inherit;cursor:pointer;border:0;border-radius:11px;padding:11px 15px;background:var(--accent);color:#fff;font-weight:650;transition:background .15s ease,transform .15s ease}
+button:hover{background:var(--accent-dark)}
+button:active{transform:scale(.98)}
+button:disabled{cursor:not-allowed;opacity:.55}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffb36b;outline-offset:3px}
 button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
-.qty{display:flex;align-items:center;justify-content:center;gap:12px}
-.qty button{padding:6px 12px}
-#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));display:none;align-items:center;justify-content:space-between;gap:10px}
+button.alt:hover{background:var(--soft)}
+.item>button,.qty{width:100%}
+.qty{display:flex;align-items:center;justify-content:center;gap:16px}
+.qty button{min-width:42px;padding:7px 12px}
+#notice{display:none;max-width:980px;margin:0 20px 8px;padding:11px 14px;border:1px solid #e6a14a;border-radius:11px;background:var(--soft);color:var(--text);font-size:14px}
+#notice.show{display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:12px max(20px,calc((100vw - 980px)/2)) calc(12px + env(safe-area-inset-bottom,0px));display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -8px 24px rgba(67,39,17,.08)}
 #bar.show{display:flex}
 #bar b{font-size:16px}
-#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+#ov{position:fixed;inset:0;background:rgba(25,17,11,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;backdrop-filter:blur(3px)}
 #ov.show{display:flex}
-.box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%;max-height:90vh;overflow:auto;text-align:center}
-.box h2{margin:0 0 10px;font-size:20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.24)}
+.box h2{margin:0 0 12px;font-size:21px}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin:10px 0}
 .row{display:flex;gap:10px;margin-top:10px}.row button{flex:1}
 .sum{text-align:left;font-size:14px;color:var(--muted);margin:6px 0 10px}
-.qr{width:200px;height:200px;margin:10px auto;background:#fff;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;padding:8px;color:#555;font-size:13px}
+.qr{width:200px;height:200px;margin:10px auto;background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;padding:8px;color:#555;font-size:13px}
 .qr img{max-width:100%;max-height:100%}
-.note{background:var(--bg);border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
-a.wa{display:block;text-decoration:none;background:#25d366;color:#fff;font-weight:600;padding:12px;border-radius:10px;margin-top:8px}
+.note{background:var(--soft);border-radius:12px;padding:12px;font-size:14px;margin:12px 0}
+a.wa{display:block;text-decoration:none;background:#168b46;color:#fff;font-weight:700;padding:13px;border-radius:11px;margin-top:10px}
+a.wa:hover{background:#10753b}
+@media(max-width:520px){header{padding-top:28px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:12px}.item{padding:11px;border-radius:15px}.emoji,.item img.p{height:92px}.emoji{font-size:52px}.item h3{font-size:15px}.item button{padding:10px 8px;font-size:14px}.qty{gap:9px}.qty button{min-width:38px;padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header><h1>🍔 BH CRAVING</h1><p>Bhook lagi hai? Order karo, room tak aayega!</p></header>
-<div class="grid" id="grid"></div>
-<div id="bar"><span><b id="cnt">0 items</b> · ₹<b id="tot">0</b></span><button onclick="openPay()">Pay Now</button></div>
-<div id="ov"><div class="box" id="box"></div></div>
+<main><div id="notice" role="status" aria-live="polite"></div><section class="grid" id="grid" aria-label="Food menu"></section></main>
+<div id="bar" aria-live="polite"><span><b id="cnt">0 items</b> · ₹<b id="tot">0</b></span><button onclick="openPay()">Checkout</button></div>
+<div id="ov" onclick="if(event.target===this)closeIt()"><div class="box" id="box" role="dialog" aria-modal="true" aria-label="Order checkout"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -59,18 +72,28 @@ var FOOD = [
  {n:"French Fries",p:40,q:50,e:"🍟"},{n:"Momos",p:50,q:50,e:"🥟"},{n:"Chowmein",p:70,q:50,e:"🍜"},
  {n:"Maggi",p:40,q:50,e:"🍲"},{n:"Cold Drink",p:20,q:50,e:"🥤"}
 ];
-try{ var sv=JSON.parse(localStorage.getItem("bh_food")); if(sv&&sv.length) FOOD=sv; }catch(e){}
+var startupNotice="";
+try{
+  var sv=JSON.parse(localStorage.getItem("bh_food"));
+  if(Array.isArray(sv)&&sv.length){
+    var validMenu=sv.every(function(f){return f&&typeof f.n==="string"&&f.n.trim()&&Number.isFinite(Number(f.p))&&Number(f.p)>0&&Number.isInteger(Number(f.q))&&Number(f.q)>=0;});
+    if(validMenu) FOOD=sv;
+    else startupNotice="Saved menu data is invalid. The default menu is being shown.";
+  }
+}catch(e){ startupNotice="Saved menu could not be loaded. The default menu is being shown."; console.error("Could not load saved menu:",e); }
 var cart = {}, room = "", method = "";
 var $ = function(i){return document.getElementById(i)};
+function escapeHTML(value){return String(value).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function showNotice(message){$("notice").textContent=message;$("notice").className=message?"show":"";}
 
 function render(){
   $("grid").innerHTML = FOOD.map(function(f,i){
     var q = cart[i]||0;
-    var ctl = f.q<=0 ? '<button class="alt" disabled>Sold out</button>' : q ? '<div class="qty"><button class="alt" onclick="chg('+i+',-1)">−</button><b>'+q+'</b><button onclick="chg('+i+',1)">+</button></div>'
+    var ctl = f.q<=0 ? '<button class="alt" disabled>Sold out</button>' : q ? '<div class="qty"><button class="alt" aria-label="Remove one '+escapeHTML(f.n)+'" onclick="chg('+i+',-1)">−</button><b>'+q+'</b><button aria-label="Add one '+escapeHTML(f.n)+'" onclick="chg('+i+',1)">+</button></div>'
                 : '<button onclick="chg('+i+',1)">Add to Cart</button>';
-    var pic = f.img ? '<img class="p" src="'+f.img+'" alt="'+f.n+'">' : '<div class="emoji">'+f.e+'</div>';
+    var pic = f.img ? '<img class="p" src="'+escapeHTML(f.img)+'" alt="'+escapeHTML(f.n)+'">' : '<div class="emoji" aria-hidden="true">'+escapeHTML(f.e||"🍽️")+'</div>';
     var stk = (f.q>0 && f.q<=5) ? '<div class="stk">Only '+f.q+' left</div>' : '';
-    return '<div class="item">'+pic+'<h3>'+f.n+'</h3><div class="price">₹'+f.p+'</div>'+stk+ctl+'</div>';
+    return '<article class="item">'+pic+'<h3>'+escapeHTML(f.n)+'</h3><div class="price">₹'+f.p+'</div>'+stk+ctl+'</article>';
   }).join("");
   var c=0,t=0;
   for (var k in cart){ c+=cart[k]; t+=cart[k]*FOOD[k].p; }
@@ -78,35 +101,38 @@ function render(){
   $("tot").textContent = t;
   $("bar").className = c ? "show" : "";
 }
-function chg(i,d){ if(d>0 && (cart[i]||0)>=FOOD[i].q) return; cart[i]=(cart[i]||0)+d; if(cart[i]<=0) delete cart[i]; render(); }
+function chg(i,d){ if(!FOOD[i]||!Number.isInteger(d)||![-1,1].includes(d)) return; if(d>0 && (cart[i]||0)>=FOOD[i].q) return; cart[i]=(cart[i]||0)+d; if(cart[i]<=0) delete cart[i]; render(); }
 function total(){ var t=0; for(var k in cart) t+=cart[k]*FOOD[k].p; return t; }
 function summary(){ return Object.keys(cart).map(function(k){return FOOD[k].n+" x"+cart[k]}).join(", "); }
 function show(h){ $("box").innerHTML=h; $("ov").className="show"; }
 function closeIt(){ $("ov").className=""; }
 
 function openPay(){
-  show('<h2>Room Number</h2><div class="sum">'+summary()+'<br>Total: <b>₹'+total()+'</b></div>'+
-    '<input id="room" placeholder="Enter room number" value="'+room+'" inputmode="text">'+
+  if(!Object.keys(cart).length){showNotice("Add an item to your cart before checkout.");return;}
+  show('<h2>Room Number</h2><div class="sum">'+escapeHTML(summary())+'<br>Total: <b>₹'+total()+'</b></div>'+
+    '<label for="room">Room number</label><input id="room" placeholder="Enter room number" value="'+escapeHTML(room)+'" inputmode="text" autocomplete="off">'+
     '<div id="err" style="color:#d33;font-size:13px"></div>'+
     '<div class="row"><button class="alt" onclick="closeIt()">Cancel</button><button onclick="nextRoom()">Next</button></div>');
+  $("room").focus();
 }
 function nextRoom(){
   var v=$("room").value.trim();
   if(!v){ $("err").textContent="Room number daalo pehle."; return; }
   if(v===PHONE){ openAdmin(); return; }
   room=v;
-  show('<h2>Payment Method</h2><div class="sum">Room: <b>'+room+'</b> · Total: <b>₹'+total()+'</b></div>'+
+  show('<h2>Payment Method</h2><div class="sum">Room: <b>'+escapeHTML(room)+'</b> · Total: <b>₹'+total()+'</b></div>'+
     '<div class="row"><button onclick="done(\'Cash\')">💵 Cash</button><button onclick="done(\'Online\')">📱 Online</button></div>'+
     '<div class="row"><button class="alt" onclick="openPay()">Back</button></div>');
 }
 function done(m){
+  if(!Object.keys(cart).length){closeIt();showNotice("Your cart is empty. Add an item before checkout.");return;}
   method=m;
   var top = m==="Online" ? '<div class="note"><b>Do payment on this QR</b> (₹'+total()+')</div>'+
-      '<div class="qr" id="qr">QR yaha aayega<br>(settings me UPI_ID daalo)</div>' : '<div class="note"><b>Cash on delivery</b> — order aane par ₹'+total()+' do.</div>';
-  var bottom = (m==="Online" ? '<h2 style="font-size:18px">Payment Done ✅</h2>' : '<h2 style="font-size:18px">Order Placed ✅</h2>')+
-    '<div class="note">Is number par <b>screenshot share karo</b>:<br><b id="ph">'+PHONE+'</b><br>Aapka order <b>10 minute</b> me aa jayega.</div>'+
+      '<div class="qr" id="qr">QR yaha aayega</div>' : '<div class="note"><b>Cash on delivery</b> — order aane par ₹'+total()+' do.</div>';
+  var bottom = '<h2 style="font-size:18px">Review your order</h2>'+
+    '<div class="note">'+(m==="Online"?'Payment karne ke baad screenshot WhatsApp par share karein.':'Order WhatsApp par bhejkar confirm karein.')+'<br>Contact: <b>'+escapeHTML(PHONE)+'</b><br>Delivery estimate: <b>10 minutes</b>.</div>'+
     '<button class="alt" style="width:100%" onclick="copyNo()" id="cp">📋 Copy Number</button>'+
-    '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/91'+PHONE+'?text='+encodeURIComponent("BH CRAVING order\nRoom: "+room+"\nItems: "+summary()+"\nTotal: Rs "+total()+"\nPayment: "+m)+'">Send on WhatsApp</a>'+
+    '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/91'+encodeURIComponent(PHONE)+'?text='+encodeURIComponent("BH CRAVING order\nRoom: "+room+"\nItems: "+summary()+"\nTotal: Rs "+total()+"\nPayment: "+m)+'">Place order on WhatsApp</a>'+
     '<div class="row"><button class="alt" onclick="newOrder()">New Order</button></div>';
   show(top+bottom);
   if(m==="Online") makeQR();
@@ -117,30 +143,34 @@ function makeQR(){
   if(UPI_ID && window.QRCode){
     q.innerHTML="";
     new QRCode(q,{text:"upi://pay?pa="+encodeURIComponent(UPI_ID)+"&pn=BH%20CRAVING&am="+total()+"&cu=INR",width:180,height:180});
-  }
+  }else q.textContent="QR is unavailable. Please contact the shop.";
 }
 function copyNo(){
   var b=$("cp");
-  try{ navigator.clipboard.writeText(PHONE).then(function(){b.textContent="✅ Copied"},function(){b.textContent="Number: "+PHONE}); }
-  catch(e){ b.textContent="Number: "+PHONE; }
+  if(!navigator.clipboard){b.textContent="Number: "+PHONE;return;}
+  navigator.clipboard.writeText(PHONE).then(function(){b.textContent="✅ Copied"},function(e){console.error("Could not copy contact number:",e);b.textContent="Number: "+PHONE;});
 }
 function newOrder(){ cart={}; closeIt(); render(); }
-function save(){ try{localStorage.setItem("bh_food",JSON.stringify(FOOD));}catch(e){} }
+function save(){ try{localStorage.setItem("bh_food",JSON.stringify(FOOD));return true;}catch(e){console.error("Could not save menu:",e);showNotice("Menu changes could not be saved in this browser. Check storage space or browser settings.");return false;} }
 function openAdmin(){
-  var list=FOOD.map(function(f,i){return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;text-align:left"><span>'+(f.img?'<img src="'+f.img+'" style="width:28px;height:28px;border-radius:6px;vertical-align:middle"> ':f.e+' ')+f.n+' · ₹'+f.p+' · qty '+f.q+'</span><button class="alt" style="padding:4px 8px" onclick="delP('+i+')">Delete</button></div>';}).join("");
-  show('<h2>Admin Panel</h2>'+list+'<h3 style="margin:14px 0 0">Add product</h3><input id="an" placeholder="Product name"><input id="ap" type="number" placeholder="Price (₹)"><input id="aq" type="number" placeholder="Quantity"><input id="af" type="file" accept="image/*"><div id="aerr" style="color:#d33;font-size:13px"></div><div class="row"><button class="alt" onclick="closeIt()">Close</button><button onclick="addP()">Add</button></div><button class="alt" style="width:100%;margin-top:10px" onclick="expP()">Export products</button><textarea id="ex"></textarea>');
+  var list=FOOD.map(function(f,i){return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;text-align:left"><span>'+(f.img?'<img src="'+escapeHTML(f.img)+'" alt="" style="width:28px;height:28px;border-radius:6px;vertical-align:middle"> ':escapeHTML(f.e||"🍽️")+' ')+escapeHTML(f.n)+' · ₹'+f.p+' · qty '+f.q+'</span><button class="alt" style="padding:4px 8px" onclick="delP('+i+')">Delete</button></div>';}).join("");
+  show('<h2>Admin Panel</h2>'+list+'<h3 style="margin:14px 0 0">Add product</h3><label for="an">Product name</label><input id="an" placeholder="e.g. Paneer Roll"><label for="ap">Price (₹)</label><input id="ap" type="number" min="1" step="1" placeholder="Price"><label for="aq">Quantity</label><input id="aq" type="number" min="0" step="1" placeholder="Quantity"><label for="af">Product photo (optional)</label><input id="af" type="file" accept="image/*"><div id="aerr" style="color:#d33;font-size:13px"></div><div class="row"><button class="alt" onclick="closeIt()">Close</button><button onclick="addP()">Add</button></div><button class="alt" style="width:100%;margin-top:10px" onclick="expP()">Export products</button><textarea id="ex"></textarea>');
 }
 function addP(){
   var n=$("an").value.trim(),p=+$("ap").value,q=+$("aq").value,f=$("af").files[0];
-  if(!n||!(p>0)||$("aq").value===""||q<0){ $("aerr").textContent="Name, price aur quantity bharo."; return; }
+  if(!n||!Number.isFinite(p)||p<=0||!Number.isInteger(p)||$("aq").value===""||!Number.isInteger(q)||q<0){ $("aerr").textContent="Valid name, whole-number price aur non-negative quantity bharo."; return; }
+  if(f&&f.size>5*1024*1024){$("aerr").textContent="Photo must be 5 MB or smaller.";return;}
   function put(img){ FOOD.push({n:n,p:p,q:q,e:"🍽️",img:img||""}); save(); render(); openAdmin(); }
   if(!f){ put(""); return; }
   var r=new FileReader();
-  r.onload=function(){ var im=new Image(); im.onload=function(){ var s=Math.min(1,300/Math.max(im.width,im.height)),c=document.createElement("canvas"); c.width=im.width*s; c.height=im.height*s; c.getContext("2d").drawImage(im,0,0,c.width,c.height); put(c.toDataURL("image/jpeg",0.7)); }; im.src=r.result; };
+  r.onerror=function(){ $("aerr").textContent="Photo could not be read. Try another image."; };
+  r.onload=function(){ var im=new Image(); im.onerror=function(){$("aerr").textContent="Photo could not be opened. Try another image.";}; im.onload=function(){ var s=Math.min(1,300/Math.max(im.width,im.height)),c=document.createElement("canvas"); c.width=Math.max(1,Math.round(im.width*s)); c.height=Math.max(1,Math.round(im.height*s)); var ctx=c.getContext("2d"); if(!ctx){$("aerr").textContent="Photo processing is unavailable in this browser.";return;} ctx.drawImage(im,0,0,c.width,c.height); put(c.toDataURL("image/jpeg",0.7)); }; im.src=r.result; };
   r.readAsDataURL(f);
 }
 function delP(i){ FOOD.splice(i,1); cart={}; save(); render(); openAdmin(); }
 function expP(){ var t=$("ex"); t.style.display="block"; t.value=JSON.stringify(FOOD); t.select(); }
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("ov").className==="show")closeIt();});
+if(startupNotice)showNotice(startupNotice);
 render();
 </script>
 </body>
