@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>BH CRAVING</title>
+<meta name="theme-color" content="#1d63ed">
 <meta name="claude:search" content="BH CRAVING is a simple food ordering website. Browse food items with prices, add to cart, enter room number, choose cash or online payment with a QR code, then send the payment screenshot on WhatsApp. Similar to a hostel food delivery page.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#fff8f0;--card:#fff;--text:#2b1d12;--muted:#7a6a5c;--accent:#e8590c;--accent-dark:#c74606;--line:#f0e0d0;--soft:#ffead8;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17130f;--card:#241d17;--text:#f8eee3;--muted:#bca997;--accent:#ff9252;--accent-dark:#e87b3b;--line:#3b3027;--soft:#33251b}}
+:root{--bg:#f4f8ff;--card:#fff;--text:#102a43;--muted:#60758a;--accent:#1d63ed;--accent-dark:#164fbd;--line:#dbe7f7;--soft:#eaf2ff;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 50% 0,var(--soft),var(--bg) 430px);color:var(--text);padding:env(safe-area-inset-top,0px) 0 calc(96px + env(safe-area-inset-bottom,0px))}
-header{text-align:center;padding:38px 16px 24px}
+header{text-align:center;padding:38px 16px 24px;background:linear-gradient(180deg,#edf4ff 0%,rgba(237,244,255,0) 100%)}
 h1{margin:0;font-size:clamp(28px,6vw,42px);color:var(--accent);letter-spacing:.5px}
 header p{margin:8px 0 0;color:var(--muted);font-size:15px}
 main{max-width:1020px;margin:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:16px;padding:14px 20px 28px}
-.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center;box-shadow:0 5px 18px rgba(67,39,17,.06);transition:transform .18s ease,box-shadow .18s ease}
-.item:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(67,39,17,.1)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center;box-shadow:0 5px 18px rgba(29,99,237,.08);transition:transform .18s ease,box-shadow .18s ease}
+.item:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(29,99,237,.14)}
 .emoji{height:112px;display:grid;place-items:center;font-size:62px;background:var(--soft);border-radius:13px}
 .item img.p{width:100%;height:112px;object-fit:cover;border-radius:13px}
 .stk{font-size:12px;color:var(--muted);margin:-6px 0 8px}
@@ -27,18 +27,18 @@ button{font:inherit;cursor:pointer;border:0;border-radius:11px;padding:11px 15px
 button:hover{background:var(--accent-dark)}
 button:active{transform:scale(.98)}
 button:disabled{cursor:not-allowed;opacity:.55}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffb36b;outline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #8ab4ff;outline-offset:3px}
 button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
 button.alt:hover{background:var(--soft)}
 .item>button,.qty{width:100%}
 .qty{display:flex;align-items:center;justify-content:center;gap:16px}
 .qty button{min-width:42px;padding:7px 12px}
-#notice{display:none;max-width:980px;margin:0 20px 8px;padding:11px 14px;border:1px solid #e6a14a;border-radius:11px;background:var(--soft);color:var(--text);font-size:14px}
+#notice{display:none;max-width:980px;margin:0 20px 8px;padding:11px 14px;border:1px solid #78a7f7;border-radius:11px;background:var(--soft);color:var(--text);font-size:14px}
 #notice.show{display:block}
-#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:12px max(20px,calc((100vw - 980px)/2)) calc(12px + env(safe-area-inset-bottom,0px));display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -8px 24px rgba(67,39,17,.08)}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:12px max(20px,calc((100vw - 980px)/2)) calc(12px + env(safe-area-inset-bottom,0px));display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -8px 24px rgba(29,99,237,.12)}
 #bar.show{display:flex}
 #bar b{font-size:16px}
-#ov{position:fixed;inset:0;background:rgba(25,17,11,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;backdrop-filter:blur(3px)}
+#ov{position:fixed;inset:0;background:rgba(16,42,67,.58);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;backdrop-filter:blur(3px)}
 #ov.show{display:flex}
 .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.24)}
 .box h2{margin:0 0 12px;font-size:21px}
@@ -50,6 +50,9 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);ba
 .note{background:var(--soft);border-radius:12px;padding:12px;font-size:14px;margin:12px 0}
 a.wa{display:block;text-decoration:none;background:#168b46;color:#fff;font-weight:700;padding:13px;border-radius:11px;margin-top:10px}
 a.wa:hover{background:#10753b}
+.upi-apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+a.upi-app{display:block;text-decoration:none;color:var(--accent);background:#fff;border:1px solid #78a7f7;border-radius:11px;padding:11px 8px;font-weight:700}
+a.upi-app:hover{background:var(--soft)}
 @media(max-width:520px){header{padding-top:28px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:12px}.item{padding:11px;border-radius:15px}.emoji,.item img.p{height:92px}.emoji{font-size:52px}.item h3{font-size:15px}.item button{padding:10px 8px;font-size:14px}.qty{gap:9px}.qty button{min-width:38px;padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 </style>
@@ -70,14 +73,25 @@ var QR_IMAGE = "";      // ya apne QR ki image ka data/URL yaha daalo
 var FOOD = [
  {n:"Burger",p:60,q:50,e:"🍔"},{n:"Pizza",p:120,q:50,e:"🍕"},{n:"Sandwich",p:50,q:50,e:"🥪"},
  {n:"French Fries",p:40,q:50,e:"🍟"},{n:"Momos",p:50,q:50,e:"🥟"},{n:"Chowmein",p:70,q:50,e:"🍜"},
- {n:"Maggi",p:40,q:50,e:"🍲"},{n:"Cold Drink",p:20,q:50,e:"🥤"}
+ {n:"Maggi",p:40,q:50,e:"🍲"},{n:"Cold Drink",p:20,q:50,e:"🥤"},
+ {n:"Uncle Chipps Spicy Treat",p:30,q:50,e:"",img:"uncle-chipps-spicy-treat.jpg"},
+ {n:"Lay's Cream & Onion",p:30,q:50,e:"",img:"lays-cream-onion.jpg"},
+ {n:"Lay's Magic Masala",p:30,q:50,e:"",img:"lays-magic-masala.jpg"}
 ];
 var startupNotice="";
 try{
   var sv=JSON.parse(localStorage.getItem("bh_food"));
   if(Array.isArray(sv)&&sv.length){
     var validMenu=sv.every(function(f){return f&&typeof f.n==="string"&&f.n.trim()&&Number.isFinite(Number(f.p))&&Number(f.p)>0&&Number.isInteger(Number(f.q))&&Number(f.q)>=0;});
-    if(validMenu) FOOD=sv;
+    if(validMenu){
+      var savedNames={};
+      sv.forEach(function(f){savedNames[f.n.toLowerCase()]=true;});
+      var defaults=FOOD;
+      defaults.forEach(function(f){
+        if(!savedNames[f.n.toLowerCase()]) sv.push(f);
+      });
+      FOOD=sv;
+    }
     else startupNotice="Saved menu data is invalid. The default menu is being shown.";
   }
 }catch(e){ startupNotice="Saved menu could not be loaded. The default menu is being shown."; console.error("Could not load saved menu:",e); }
@@ -129,6 +143,14 @@ function done(m){
   method=m;
   var top = m==="Online" ? '<div class="note"><b>Do payment on this QR</b> (₹'+total()+')</div>'+
       '<div class="qr" id="qr">QR yaha aayega</div>' : '<div class="note"><b>Cash on delivery</b> — order aane par ₹'+total()+' do.</div>';
+  if(m==="Online"){
+    top += '<div class="upi-apps">'+
+      '<a class="upi-app" href="'+makeUPILink("")+'">Open UPI Apps</a>'+
+      '<a class="upi-app" href="'+makeUPILink("com.google.android.apps.nbu.paisa.user")+'">Google Pay</a>'+
+      '<a class="upi-app" href="'+makeUPILink("com.phonepe.app")+'">PhonePe</a>'+
+      '<a class="upi-app" href="'+makeUPILink("net.one97.paytm")+'">Paytm</a>'+
+      '</div>';
+  }
   var bottom = '<h2 style="font-size:18px">Review your order</h2>'+
     '<div class="note">'+(m==="Online"?'Payment karne ke baad screenshot WhatsApp par share karein.':'Order WhatsApp par bhejkar confirm karein.')+'<br>Contact: <b>'+escapeHTML(PHONE)+'</b><br>Delivery estimate: <b>10 minutes</b>.</div>'+
     '<button class="alt" style="width:100%" onclick="copyNo()" id="cp">📋 Copy Number</button>'+
@@ -149,6 +171,17 @@ function copyNo(){
   var b=$("cp");
   if(!navigator.clipboard){b.textContent="Number: "+PHONE;return;}
   navigator.clipboard.writeText(PHONE).then(function(){b.textContent="✅ Copied"},function(e){console.error("Could not copy contact number:",e);b.textContent="Number: "+PHONE;});
+}
+function makeUPILink(packageName){
+  var params="pa="+encodeURIComponent(UPI_ID)+
+    "&pn="+encodeURIComponent("BH CRAVING")+
+    "&am="+encodeURIComponent(total())+
+    "&cu=INR"+
+    "&tn="+encodeURIComponent("BH CRAVING order");
+  if(packageName&&/Android/i.test(navigator.userAgent)){
+    return "intent://upi/pay?"+params+"#Intent;scheme=upi;package="+packageName+";end";
+  }
+  return "upi://pay?"+params;
 }
 function newOrder(){ cart={}; closeIt(); render(); }
 function save(){ try{localStorage.setItem("bh_food",JSON.stringify(FOOD));return true;}catch(e){console.error("Could not save menu:",e);showNotice("Menu changes could not be saved in this browser. Check storage space or browser settings.");return false;} }
