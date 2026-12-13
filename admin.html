@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin Panel — HOSTEL CRAVING</title>
+<meta name="theme-color" content="#2563eb">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="HC Admin">
+<link rel="manifest" href="/admin-manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/admin-icon-192.png">
+<link rel="apple-touch-icon" href="/admin-icon-192.png">
+<style>
+:root{
+  --bg-top:#e8f2ff;
+  --bg-mid:#f8fbff;
+  --bg-bot:#e3efff;
+  --glass:rgba(255,255,255,.76);
+  --glass-strong:rgba(255,255,255,.92);
+  --glass-border:rgba(37,99,235,.15);
+  --glass-border-strong:rgba(37,99,235,.32);
+  --text:#0f172a;
+  --muted:#475569;
+  --blue:#2563eb;
+  --blue-dark:#1d4ed8;
+  --sky:#0ea5e9;
+  --green:#16a34a;
+  --green-dark:#15803d;
+  --green-soft:#dcfce7;
+  --amber:#b45309;
+  --amber-soft:#fef3c7;
+  --danger:#dc2626;
+  --danger-soft:#fee2e2;
+  --shadow-glass:0 10px 30px rgba(30,64,175,.09), inset 0 1px 0 rgba(255,255,255,.95);
+  --shadow-lg:0 24px 64px rgba(15,23,42,.22), inset 0 1px 0 rgba(255,255,255,.95);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--text);
+  background:linear-gradient(150deg,var(--bg-top) 0%,var(--bg-mid) 50%,var(--bg-bot) 100%) fixed;
+  padding:env(safe-area-inset-top,0px) 0 48px;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+body::before,
+body::after{
+  content:"";
+  position:fixed;
+  border-radius:50%;
+  filter:blur(70px);
+  z-index:-1;
+  pointer-events:none;
+}
+body::before{
+  width:460px;height:460px;top:-140px;left:-100px;
+  background:radial-gradient(circle,rgba(59,130,246,.28),rgba(14,165,233,.06) 70%);
+}
+body::after{
+  width:520px;height:520px;bottom:-160px;right:-120px;
+  background:radial-gradient(circle,rgba(14,165,233,.26),rgba(37,99,235,.06) 70%);
+}
+.hidden{display:none!important}
+
+/* Top Navigation */
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:20;
+  background:rgba(255,255,255,.80);
+  backdrop-filter:blur(18px) saturate(170%);
+  -webkit-backdrop-filter:blur(18px) saturate(170%);
+  border-bottom:1px solid var(--glass-border);
+  box-shadow:0 4px 20px rgba(30,64,175,.06);
+}
+.topbar-inner{
+  max-width:1080px;
+  margin:0 auto;
+  padding:11px 18px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.nav-brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-weight:800;
+  font-size:17px;
+  letter-spacing:-.01em;
+  color:var(--text);
+}
+.brand-icon{
+  width:36px;height:36px;border-radius:11px;
+  background:linear-gradient(135deg,var(--blue),var(--sky));
+  color:#fff;display:grid;place-items:center;
+  box-shadow:0 8px 18px rgba(37,99,235,.28);flex-shrink:0;
+}
+.admin-badge{
+  font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;
+  background:#eff6ff;color:var(--blue-dark);border:1px solid #bfdbfe;
+}
+.nav-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+main{max-width:1080px;margin:0 auto;padding:18px 18px 0}
+
+/* PIN Lock Screen */
+.lock-wrap{
+  min-height:calc(100vh - 110px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px 14px;
+}
+.lock-card{
+  width:100%;
+  max-width:400px;
+  background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(239,246,255,.86));
+  border:1px solid #fff;
+  outline:1px solid var(--glass-border-strong);
+  border-radius:26px;
+  padding:28px 24px;
+  backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:var(--shadow-lg);
+  text-align:center;
+}
+.lock-icon{
+  width:58px;height:58px;border-radius:18px;margin:0 auto 14px;
+  background:linear-gradient(135deg,var(--blue),var(--sky));
+  color:#fff;display:grid;place-items:center;font-size:26px;
+  box-shadow:0 10px 24px rgba(37,99,235,.28);
+}
+.lock-card h1{margin:0;font-size:22px;font-weight:850;color:var(--text)}
+.lock-card p{margin:6px 0 18px;color:var(--muted);font-size:13.5px}
+.pin-input{
+  text-align:center;
+  font-size:26px;
+  font-weight:850;
+  letter-spacing:10px;
+  padding:13px 14px;
+}
+
+/* Top Notification Area */
+.top-notif-stack{
+  display:grid;
+  gap:10px;
+  margin-bottom:18px;
+}
+.notif-banner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding:14px 18px;
+  border-radius:18px;
+  backdrop-filter:blur(16px);
+  box-shadow:var(--shadow-glass);
+  animation:slideDown .22s ease-out;
+}
+@keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.notif-banner.order-live{
+  background:linear-gradient(135deg,rgba(254,243,199,.94),rgba(255,251,235,.92));
+  border:1.5px solid rgba(217,119,6,.45);
+  color:#78350f;
+}
+.notif-banner.success{
+  background:linear-gradient(135deg,rgba(220,252,231,.94),rgba(240,253,244,.92));
+  border:1.5px solid rgba(22,163,74,.35);
+  color:var(--green-dark);
+}
+.notif-banner.info{
+  background:linear-gradient(135deg,rgba(219,234,254,.94),rgba(239,246,255,.94));
+  border:1.5px solid rgba(37,99,235,.32);
+  color:var(--blue-dark);
+}
+.notif-banner.error{
+  background:linear-gradient(135deg,rgba(254,226,226,.94),rgba(254,242,242,.92));
+  border:1.5px solid rgba(220,38,38,.35);
+  color:var(--danger);
+}
+.notif-left{display:flex;align-items:flex-start;gap:11px;flex:1;min-width:220px}
+.notif-dot{
+  width:11px;height:11px;border-radius:50%;margin-top:5px;flex-shrink:0;
+  background:#d97706;
+  box-shadow:0 0 0 0 rgba(217,119,6,.6);
+  animation:pulse 1.5s infinite;
+}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 rgba(217,119,6,.6)}
+  70%{box-shadow:0 0 0 9px rgba(217,119,6,0)}
+  100%{box-shadow:0 0 0 0 rgba(217,119,6,0)}
+}
+.notif-title{font-size:14.5px;font-weight:800;line-height:1.35}
+.notif-sub{font-size:13px;font-weight:600;opacity:.92;margin-top:2px;line-height:1.4}
+.notif-feed{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:16px;
+  padding:10px 14px;
+  backdrop-filter:blur(12px);
+}
+.notif-feed-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;
+  margin-bottom:6px;
+}
+.notif-feed-list{display:grid;gap:5px}
+.notif-feed-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:12.5px;font-weight:600;color:var(--text);
+  padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.72);
+}
+.notif-feed-time{font-size:11.5px;color:var(--muted);flex-shrink:0}
+
+/* Dashboard Cards & Layout */
+.hero-card{
+  background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(239,246,255,.72));
+  border:1px solid rgba(255,255,255,.95);
+  outline:1px solid var(--glass-border);
+  border-radius:22px;
+  padding:20px;
+  backdrop-filter:blur(18px);
+  box-shadow:var(--shadow-glass);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+  margin-bottom:18px;
+}
+.hero-card h2{margin:0;font-size:21px;font-weight:850;color:var(--text)}
+.hero-card p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.stats-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin-bottom:16px;
+}
+.stat-card{
+  background:var(--glass);
+  border:1px solid rgba(255,255,255,.95);
+  outline:1px solid var(--glass-border);
+  border-radius:16px;
+  padding:14px 16px;
+  backdrop-filter:blur(14px);
+  box-shadow:var(--shadow-glass);
+}
+.stat-card span{display:block;font-size:12px;color:var(--muted);font-weight:650}
+.stat-card b{display:block;font-size:22px;font-weight:850;margin-top:4px;color:var(--blue-dark);font-variant-numeric:tabular-nums}
+.panel-card{
+  background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(239,246,255,.72));
+  border:1px solid rgba(255,255,255,.95);
+  outline:1px solid var(--glass-border);
+  border-radius:22px;
+  padding:18px;
+  backdrop-filter:blur(18px);
+  box-shadow:var(--shadow-glass);
+  margin-bottom:18px;
+}
+.section-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 14px;
+  flex-wrap:wrap;
+}
+.section-head h3{margin:0;font-size:18px;font-weight:800;color:var(--text)}
+.count-badge{
+  font-size:12.5px;font-weight:750;color:var(--blue-dark);
+  background:rgba(255,255,255,.85);border:1px solid var(--glass-border);
+  padding:5px 12px;border-radius:999px;
+}
+.list-grid{display:grid;gap:12px}
+.row-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:13px;
+  border:1px solid var(--glass-border);
+  border-radius:16px;
+  background:rgba(255,255,255,.82);
+  flex-wrap:wrap;
+}
+.row-left{display:flex;align-items:center;gap:12px;min-width:220px;flex:1}
+.thumb{
+  width:56px;height:56px;border-radius:12px;background:#fff;
+  border:1px solid #dbeafe;display:grid;place-items:center;
+  padding:4px;flex-shrink:0;font-size:24px;overflow:hidden;
+}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.meta h4{margin:0;font-size:15px;font-weight:750;color:var(--text)}
+.meta p{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:550;line-height:1.45}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.stock-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  background:#eff6ff;border:1px solid var(--glass-border);
+  border-radius:10px;padding:3px;
+}
+.stock-pill button{
+  width:28px;height:28px;padding:0;border-radius:7px;display:grid;place-items:center;
+}
+.stock-pill button.alt{background:#fff}
+.stock-pill span{font-size:12.5px;font-weight:750;min-width:52px;text-align:center;color:var(--text)}
+
+.pill{
+  font-size:12px;font-weight:750;padding:5px 10px;border-radius:999px;
+  background:#eff6ff;border:1px solid #bfdbfe;color:var(--blue-dark);
+}
+.pill.earn{background:var(--green-soft);border-color:rgba(22,163,74,.25);color:var(--green-dark)}
+.pill.warn{background:var(--amber-soft);border-color:rgba(180,83,9,.22);color:var(--amber)}
+
+.note{
+  background:#eff6ff;border:1px solid #dbeafe;border-radius:14px;
+  padding:12px 14px;font-size:13.5px;line-height:1.5;margin-bottom:18px;color:var(--text);
+}
+.empty-state{
+  text-align:center;padding:28px 18px;background:rgba(255,255,255,.7);
+  border:1px dashed #93c5fd;border-radius:16px;color:var(--muted);font-size:14px;
+}
+
+/* Buttons & Inputs */
+button, a.btn-link{
+  font:inherit;cursor:pointer;border:0;border-radius:12px;
+  padding:10px 15px;background:linear-gradient(135deg,var(--blue),var(--sky));
+  color:#fff;font-size:13.5px;font-weight:700;text-decoration:none;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  box-shadow:0 6px 18px rgba(37,99,235,.24);
+  transition:filter .15s ease,transform .12s ease;
+}
+button:hover, a.btn-link:hover{filter:brightness(1.06)}
+button:active{transform:scale(.97)}
+button:disabled{cursor:not-allowed;opacity:.55;filter:none}
+button.alt, a.btn-link.alt{
+  background:rgba(239,246,255,.92);color:var(--blue-dark);
+  border:1px solid var(--glass-border);box-shadow:none;
+}
+button.alt:hover, a.btn-link.alt:hover{background:#dbeafe;filter:none}
+button.danger{
+  background:var(--danger-soft);color:var(--danger);
+  border:1px solid rgba(220,38,38,.22);box-shadow:none;
+}
+button.danger:hover{background:#fecaca;filter:none}
+.mini-btn{padding:7px 11px;font-size:12.5px;border-radius:10px}
+
+label{display:block;font-size:13px;font-weight:700;color:var(--text);margin:10px 0 6px;text-align:left}
+input{
+  width:100%;padding:11px 13px;border-radius:12px;border:1px solid #bfdbfe;
+  background:rgba(255,255,255,.94);color:var(--text);font:inherit;font-size:14.5px;
+}
+input:focus{border-color:var(--blue);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.16)}
+input[type="file"]{padding:9px;font-size:13px}
+.err{color:var(--danger);font-size:13px;font-weight:600;margin-top:8px;min-height:18px}
+.row{display:flex;gap:10px;margin-top:14px}
+.row button{flex:1}
+
+textarea{
+  display:none;width:100%;height:110px;margin-top:12px;padding:10px;
+  background:#f8fafc;color:var(--text);border:1px solid #cbd5e1;
+  border-radius:10px;font-family:ui-monospace,monospace;font-size:12px;
+}
+
+/* Modal */
+#ov{
+  position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;
+  align-items:center;justify-content:center;padding:16px;z-index:40;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#ov.show{display:flex}
+.box{
+  background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(239,246,255,.93));
+  border:1px solid #fff;outline:1px solid rgba(37,99,235,.22);
+  border-radius:24px;padding:22px;max-width:440px;width:100%;max-height:90vh;
+  overflow:auto;text-align:left;color:var(--text);box-shadow:var(--shadow-lg);
+}
+.modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.modal-top h2{margin:0;font-size:20px;font-weight:800}
+.close-x{width:34px;height:34px;padding:0;border-radius:10px;font-size:16px;flex-shrink:0}
+.sum-card{
+  background:rgba(255,255,255,.85);border:1px solid #dbeafe;
+  border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;
+}
+.sum-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.sum-row.total{
+  border-top:1px dashed #bfdbfe;margin-top:6px;padding-top:8px;
+  font-weight:800;font-size:15px;color:var(--blue-dark);
+}
+
+/* Page Switcher Tabs (Orders Page / Products Page) */
+.page-tabs{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-bottom:18px;
+  padding:6px;
+  background:var(--glass);
+  border:1px solid rgba(255,255,255,.95);
+  outline:1px solid var(--glass-border);
+  border-radius:18px;
+  backdrop-filter:blur(16px);
+  box-shadow:var(--shadow-glass);
+}
+.page-tab{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:12px 16px;
+  border-radius:13px;
+  background:transparent;
+  color:var(--muted);
+  font-size:14.5px;
+  font-weight:800;
+  box-shadow:none;
+  border:1px solid transparent;
+}
+.page-tab:hover{background:rgba(239,246,255,.85);color:var(--blue-dark);filter:none}
+.page-tab.active{
+  background:linear-gradient(135deg,var(--blue),var(--sky));
+  color:#fff;
+  box-shadow:0 8px 20px rgba(37,99,235,.26);
+}
+.tab-badge{
+  font-size:11.5px;font-weight:850;padding:2px 8px;border-radius:999px;
+  background:rgba(15,23,42,.08);color:inherit;
+}
+.page-tab.active .tab-badge{background:rgba(255,255,255,.24);color:#fff}
+.tab-badge.alert{
+  background:#dc2626;color:#fff;
+  animation:pulse 1.5s infinite;
+}
+
+/* Upload Product Form on Products Page */
+.upload-grid{
+  display:grid;
+  grid-template-columns:160px minmax(0,1fr);
+  gap:18px;
+  align-items:start;
+}
+.img-preview-box{
+  width:100%;
+  aspect-ratio:1/1;
+  border-radius:18px;
+  background:#fff;
+  border:1.5px dashed #93c5fd;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:10px;
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:650;
+  overflow:hidden;
+  cursor:pointer;
+}
+.img-preview-box:hover{border-color:var(--blue);background:#f8fbff}
+.img-preview-box img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.form-2col{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.form-2col label{margin-top:0}
+.pill.soldout{
+  background:var(--danger-soft);
+  border-color:rgba(220,38,38,.3);
+  color:var(--danger);
+  font-weight:850;
+}
+
+@media(max-width:680px){
+  .stats-grid{grid-template-columns:repeat(2,1fr);gap:9px}
+  .stat-card{padding:11px}
+  .stat-card b{font-size:18px}
+  .upload-grid{grid-template-columns:1fr}
+  .img-preview-box{max-width:180px;margin:0 auto}
+  .form-2col{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<nav class="topbar" aria-label="Admin navigation">
+  <div class="topbar-inner">
+    <div class="nav-brand">
+      <div class="brand-icon" aria-hidden="true">🛡️</div>
+      <span>HOSTEL CRAVING</span>
+      <span class="admin-badge">Admin Panel</span>
+    </div>
+    <div class="nav-actions" id="topActions"></div>
+  </div>
+</nav>
+
+<main>
+  <!-- PIN LOCK SCREEN -->
+  <section id="lockView" class="lock-wrap">
+    <div class="lock-card">
+      <div class="lock-icon">🔐</div>
+      <h1>Admin Access Only</h1>
+      <p>Order notifications, 2-digit order verification aur products manage karne ke liye Admin PIN daalo.</p>
+      <label for="adminPinInput" style="text-align:center">Enter 4-Digit Admin PIN</label>
+      <input id="adminPinInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter')unlockAdmin()">
+      <div id="pinErr" class="err"></div>
+      <div class="row">
+        <button id="unlockBtn" onclick="unlockAdmin()">Unlock Admin Panel →</button>
+      </div>
+      <div id="lockInstallWrap" class="row hidden" style="margin-top:10px">
+        <button type="button" class="alt" onclick="installAdminApp()">📲 Install Admin App on Phone</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN DASHBOARD -->
+  <section id="dashView" class="hidden">
+    <!-- 2-PAGE SWITCHER: ORDERS PAGE & PRODUCTS PAGE -->
+    <div class="page-tabs" role="tablist" aria-label="Admin Pages">
+      <button type="button" role="tab" id="tabOrders" class="page-tab active" aria-selected="true" onclick="switchAdminPage('orders')">
+        <span>🛎️ Orders Page</span>
+        <span class="tab-badge" id="tabOrdersBadge">0</span>
+      </button>
+      <button type="button" role="tab" id="tabProducts" class="page-tab" aria-selected="false" onclick="switchAdminPage('products')">
+        <span>📦 Products Page</span>
+        <span class="tab-badge" id="tabProductsBadge">0</span>
+      </button>
+    </div>
+
+    <!-- TOP LIVE NOTIFICATIONS AREA -->
+    <div id="topNotifications" class="top-notif-stack" aria-live="polite"></div>
+
+    <!-- ================= PAGE 1: ORDERS PAGE ================= -->
+    <div id="ordersPage">
+      <div class="hero-card">
+        <div>
+          <h2>🛎️ Orders &amp; Live Notifications</h2>
+          <p>Naye order ka notification yahin aayega. 2-digit verification OTP match hone par hi order finalize hoga aur stock kam hoga.</p>
+        </div>
+        <div class="actions">
+          <button class="alt" onclick="refreshData(true)">🔄 Refresh</button>
+          <button class="alt" onclick="exportJson()">📤 Export JSON</button>
+          <button onclick="switchAdminPage('products')">📦 Go to Products →</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="note" id="payBreakdown"></div>
+
+      <!-- PENDING ORDERS -->
+      <div class="panel-card">
+        <div class="section-head">
+          <h3>🛎️ Pending Orders (OTP Verification Required)</h3>
+          <span class="count-badge" id="pendingBadge">0 pending</span>
+        </div>
+        <div class="list-grid" id="pendingOrdersList"></div>
+      </div>
+
+      <!-- COMPLETED / ALL ORDERS -->
+      <div class="panel-card">
+        <div class="section-head">
+          <h3>🧾 Completed &amp; Verified Orders</h3>
+          <div class="actions">
+            <span class="count-badge" id="completedBadge">0 completed</span>
+            <button class="danger mini-btn hidden" id="clearOrdersBtn" onclick="clearAllOrders()">Clear All Orders</button>
+          </div>
+        </div>
+        <div class="list-grid" id="completedOrdersList"></div>
+        <textarea id="exportBox" readonly></textarea>
+      </div>
+    </div>
+
+    <!-- ================= PAGE 2: PRODUCTS PAGE ================= -->
+    <div id="productsPage" class="hidden">
+      <div class="hero-card">
+        <div>
+          <h2>📦 Products &amp; Stock Upload</h2>
+          <p>Yahan se naye product ki image, price aur quantity upload karo. Jab stock 0 hoga to user page par SOLD OUT dikhega.</p>
+        </div>
+        <div class="actions">
+          <button class="alt" onclick="refreshData(true)">🔄 Refresh</button>
+          <button class="alt" onclick="switchAdminPage('orders')">🛎️ Go to Orders →</button>
+        </div>
+      </div>
+
+      <!-- INLINE PRODUCT UPLOAD FORM -->
+      <div class="panel-card">
+        <div class="section-head">
+          <h3>➕ Upload New Product</h3>
+          <span class="count-badge">Seller Upload</span>
+        </div>
+        <div class="upload-grid">
+          <label for="up_file" style="margin:0;cursor:pointer">
+            <div class="img-preview-box" id="upPreviewBox">
+              <span style="font-size:28px">📷</span>
+              <span>Click to Upload Product Image</span>
+            </div>
+          </label>
+          <div>
+            <label for="up_name" style="margin-top:0">Product Title</label>
+            <input id="up_name" placeholder="e.g. Kurkure Masala Munch">
+            <div class="form-2col" style="margin-top:10px">
+              <div>
+                <label for="up_price">Price (₹)</label>
+                <input id="up_price" type="number" min="1" step="1" placeholder="e.g. 20">
+              </div>
+              <div>
+                <label for="up_qty">Quantity (Packets)</label>
+                <input id="up_qty" type="number" min="0" step="1" placeholder="e.g. 25">
+              </div>
+            </div>
+            <label for="up_file">Product Image (JPG/PNG)</label>
+            <input id="up_file" type="file" accept="image/*" onchange="previewUploadImage(this)">
+            <div id="up_err" class="err"></div>
+            <div class="row" style="margin-top:10px">
+              <button type="button" class="alt" onclick="resetUploadForm()">Clear Form</button>
+              <button type="button" id="up_btn" onclick="submitUploadProduct()">📤 Upload Product</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCTS INVENTORY -->
+      <div class="panel-card">
+        <div class="section-head">
+          <h3>📋 All Uploaded Products &amp; Stock</h3>
+          <div class="actions">
+            <span class="count-badge" id="productsBadge">0 items</span>
+          </div>
+        </div>
+        <div class="list-grid" id="productsList"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="ov" onclick="if(event.target===this)closeIt()">
+  <div class="box" id="box" role="dialog" aria-modal="true" aria-label="Admin Dialog"></div>
+</div>
+
+<script>
+var BRAND_NAME = "HOSTEL CRAVING";
+var ADMIN_PIN_FALLBACK = "3943";
+var HAS_API = location.protocol === "http:" || location.protocol === "https:";
+var SESSION_KEY = "bh_admin_pin";
+
+var adminPin = "";
+var currentPage = (location.hash === "#products") ? "products" : "orders";
+var uploadImgData = "";
+var PRODUCTS = [];
+var ORDERS = [];
+var knownOrderIds = {};
+var initialLoadDone = false;
+var pollTimer = null;
+var actionAlert = null; // { type: "success"|"info"|"error", title, sub, timer }
+var notifHistory = [];  // recent top notifications
+
+var $ = function(i){ return document.getElementById(i); };
+
+function escapeHTML(v){
+  return String(v).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+function getStorefrontHref(){
+  return HAS_API ? "/" : "BH CRAVING.html";
+}
+
+function playAlertChime(){
+  try{
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    var ctx = new Ctx();
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.44);
+  }catch(e){}
+}
+
+function pushTopNotification(type, title, sub, sound){
+  var time = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  notifHistory.unshift({type:type, title:title, sub:sub || "", time:time});
+  if(notifHistory.length > 5) notifHistory = notifHistory.slice(0, 5);
+  if(actionAlert && actionAlert.timer) clearTimeout(actionAlert.timer);
+  var timer = setTimeout(function(){
+    actionAlert = null;
+    renderTopNotifications();
+  }, 7000);
+  actionAlert = {type:type, title:title, sub:sub || "", timer:timer};
+  if(sound) playAlertChime();
+  renderTopNotifications();
+}
+
+function dismissActionAlert(){
+  if(actionAlert && actionAlert.timer) clearTimeout(actionAlert.timer);
+  actionAlert = null;
+  renderTopNotifications();
+}
+
+function clearNotifHistory(){
+  notifHistory = [];
+  renderTopNotifications();
+}
+
+function enableBrowserAlerts(){
+  playAlertChime();
+  if(!("Notification" in window)){
+    pushTopNotification("info", "Sound Alerts Active", "Is browser me desktop popup supported nahi hai, par sound + top alerts active hain.");
+    return;
+  }
+  if(Notification.permission === "granted"){
+    try{ new Notification(BRAND_NAME + " Admin Alerts Active", {body:"Naye orders, verification aur product updates ke notifications top par milenge."}); }catch(e){}
+    pushTopNotification("success", "Alerts Active!", "Naya order aate hi sound + browser notification milega.");
+  }else if(Notification.permission !== "denied"){
+    Notification.requestPermission().then(function(p){
+      if(p === "granted"){
+        try{ new Notification(BRAND_NAME + " Admin Alerts Active", {body:"Naya order aate hi turant alert milega!"}); }catch(e){}
+        pushTopNotification("success", "Browser + Sound Alerts Enabled!", "Ab har naye order par turant popup + chime aayega.");
+      }else{
+        pushTopNotification("info", "Sound Alerts Enabled", "Browser notification blocked hai, par page par live sound & top banner chalega.");
+      }
+      renderTopBar();
+    });
+  }else{
+    pushTopNotification("info", "Sound Alerts Enabled", "Browser notification permission settings me blocked hai.");
+  }
+}
+
+function fireOrderPopup(ord){
+  playAlertChime();
+  var sub = (ord.hostel || "") + " Room " + ord.room + " · " + ord.customerName + " (" + ord.customerPhone + ") · ₹" + ord.total + " (" + ord.method + ")";
+  pushTopNotification("info", "🔔 New Order Received: " + ord.id, sub, false);
+  if("Notification" in window && Notification.permission === "granted"){
+    try{
+      new Notification("🛎️ New Order — " + (ord.hostel||"") + " Room " + ord.room, { body: sub });
+    }catch(e){}
+  }
+}
+
+function switchAdminPage(page){
+  currentPage = (page === "products") ? "products" : "orders";
+  try{
+    if(location.hash !== "#" + currentPage) history.replaceState(null, "", "#" + currentPage);
+  }catch(e){}
+  var isOrders = currentPage === "orders";
+  if($("ordersPage")) $("ordersPage").classList.toggle("hidden", !isOrders);
+  if($("productsPage")) $("productsPage").classList.toggle("hidden", isOrders);
+  if($("tabOrders")){
+    $("tabOrders").classList.toggle("active", isOrders);
+    $("tabOrders").setAttribute("aria-selected", isOrders ? "true" : "false");
+  }
+  if($("tabProducts")){
+    $("tabProducts").classList.toggle("active", !isOrders);
+    $("tabProducts").setAttribute("aria-selected", !isOrders ? "true" : "false");
+  }
+  renderTopBar();
+  renderTopNotifications();
+}
+
+var deferredInstallPrompt = null;
+function isStandaloneMode(){
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+}
+function isIosSafari(){
+  var ua = navigator.userAgent || "";
+  return /iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+}
+function canShowInstallButton(){
+  return !isStandaloneMode() && (!!deferredInstallPrompt || isIosSafari());
+}
+function syncInstallButtons(){
+  var show = canShowInstallButton();
+  if($("lockInstallWrap")) $("lockInstallWrap").classList.toggle("hidden", !show);
+  renderTopBar();
+}
+function installAdminApp(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(function(choice){
+      if(choice && choice.outcome === "accepted"){
+        deferredInstallPrompt = null;
+        syncInstallButtons();
+        if(adminPin) pushTopNotification("success", "📲 Admin App Installed!", "Ab aap phone ki home screen se seedha HC Admin khol sakte ho.", false);
+      }
+    }).catch(function(){});
+    return;
+  }
+  if(isIosSafari()){
+    showModal(
+      modalHead("Install HC Admin on iPhone")+
+      '<div class="sum-card" style="line-height:1.6">'+
+        '1. Safari me neeche <b>Share (⬆️)</b> button dabao.<br>'+
+        '2. <b>Add to Home Screen</b> par tap karo.<br>'+
+        '3. <b>Add</b> dabate hi HC Admin app phone me install ho jayega!'+
+      '</div>'+
+      '<div class="row"><button onclick="closeIt()">Got it</button></div>'
+    );
+    return;
+  }
+  showModal(
+    modalHead("Install HC Admin on Phone")+
+    '<div class="sum-card" style="line-height:1.6">'+
+      'Chrome menu (<b>⋮</b>) kholo aur <b>Install app</b> ya <b>Add to Home screen</b> par tap karo.'+
+    '</div>'+
+    '<div class="row"><button onclick="closeIt()">OK</button></div>'
+  );
+}
+
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  syncInstallButtons();
+});
+window.addEventListener("appinstalled", function(){
+  deferredInstallPrompt = null;
+  syncInstallButtons();
+  if(adminPin) pushTopNotification("success", "📲 Admin App Installed!", "Phone home screen par HC Admin icon add ho gaya hai.", false);
+});
+
+function renderTopBar(){
+  var el = $("topActions");
+  if(!el) return;
+  var installBtn = canShowInstallButton()
+    ? '<button class="alt mini-btn" onclick="installAdminApp()">📲 Install App</button>'
+    : '';
+  if(!adminPin){
+    el.innerHTML = installBtn + '<a class="btn-link alt mini-btn" href="'+escapeHTML(getStorefrontHref())+'">🛍️ View Main Store</a>';
+    return;
+  }
+  var notifOn = ("Notification" in window && Notification.permission === "granted");
+  el.innerHTML =
+    installBtn+
+    '<button class="alt mini-btn" onclick="enableBrowserAlerts()">'+(notifOn ? '🔔 Alerts On' : '🔔 Enable Alerts')+'</button>'+
+    '<button class="'+(currentPage==="orders"?'':'alt ')+'mini-btn" onclick="switchAdminPage(\'orders\')">🛎️ Orders</button>'+
+    '<button class="'+(currentPage==="products"?'':'alt ')+'mini-btn" onclick="switchAdminPage(\'products\')">📦 Products</button>'+
+    '<a class="btn-link alt mini-btn" href="'+escapeHTML(getStorefrontHref())+'" target="_blank" rel="noopener">👀 Main Page</a>'+
+    '<button class="danger mini-btn" onclick="lockAdmin()">🔒 Lock</button>';
+}
+
+function unlockAdmin(){
+  var pin = $("adminPinInput").value.trim();
+  if(!pin){
+    $("pinErr").textContent = "Please enter the Admin PIN.";
+    return;
+  }
+  $("pinErr").textContent = "";
+  if(!HAS_API){
+    if(pin !== ADMIN_PIN_FALLBACK){
+      $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
+      return;
+    }
+    enterAdmin(pin);
+    return;
+  }
+
+  $("unlockBtn").disabled = true;
+  fetch("/api/auth/admin", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({pin:pin})
+  })
+  .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
+  .then(function(res){
+    $("unlockBtn").disabled = false;
+    if(!res.ok){
+      $("pinErr").textContent = (res.data && res.data.error) || "Galat PIN!";
+      return;
+    }
+    enterAdmin(pin);
+  })
+  .catch(function(){
+    $("unlockBtn").disabled = false;
+    $("pinErr").textContent = "Server se connect nahi ho paaya. Dubara try karein.";
+  });
+}
+
+function enterAdmin(pin){
+  adminPin = pin;
+  try{ sessionStorage.setItem(SESSION_KEY, pin); }catch(e){}
+  $("adminPinInput").value = "";
+  $("pinErr").textContent = "";
+  $("lockView").classList.add("hidden");
+  $("dashView").classList.remove("hidden");
+  initialLoadDone = false;
+  knownOrderIds = {};
+  switchAdminPage(location.hash === "#products" ? "products" : "orders");
+  pushTopNotification("success", "🔓 Admin Panel Unlocked", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
+  refreshData(false);
+  startPolling();
+}
+
+function lockAdmin(){
+  adminPin = "";
+  stopPolling();
+  try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
+  $("dashView").classList.add("hidden");
+  $("lockView").classList.remove("hidden");
+  renderTopBar();
+  setTimeout(function(){ $("adminPinInput").focus(); }, 50);
+}
+
+function apiFetch(url, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({"x-admin-pin": adminPin}, opts.headers || {});
+  return fetch(url, opts).then(function(r){
+    if(r.status === 401 || r.status === 403){
+      lockAdmin();
+      throw new Error("Admin session locked. Dubara PIN daalo.");
+    }
+    return r.json().then(function(d){ return {ok:r.ok, status:r.status, data:d}; });
+  });
+}
+
+function loadLocalData(){
+  try{
+    var sv = JSON.parse(localStorage.getItem("bh_food") || "[]");
+    if(Array.isArray(sv)) PRODUCTS = sv;
+  }catch(e){}
+  try{
+    var so = JSON.parse(localStorage.getItem("bh_orders") || "[]");
+    if(Array.isArray(so)) ORDERS = so;
+  }catch(e){}
+}
+function saveLocalData(){
+  try{
+    localStorage.setItem("bh_food", JSON.stringify(PRODUCTS));
+    localStorage.setItem("bh_orders", JSON.stringify(ORDERS));
+  }catch(e){}
+}
+
+function refreshData(manual){
+  if(!adminPin) return;
+  if(!HAS_API){
+    loadLocalData();
+    detectNewOrders();
+    renderDashboard();
+    if(manual) pushTopNotification("info", "🔄 Refreshed", "Local data updated.", false);
+    return;
+  }
+  apiFetch("/api/admin/summary", {cache:"no-store"})
+    .then(function(res){
+      if(!res.ok || !res.data) return;
+      PRODUCTS = Array.isArray(res.data.products) ? res.data.products : [];
+      ORDERS = Array.isArray(res.data.orders) ? res.data.orders : [];
+      saveLocalData();
+      detectNewOrders();
+      renderDashboard();
+      if(manual) pushTopNotification("info", "🔄 Dashboard Refreshed", "Latest orders aur stock load ho gaye.", false);
+    })
+    .catch(function(err){
+      if(manual && err && err.message) pushTopNotification("error", "Refresh Failed", err.message, false);
+    });
+}
+
+function detectNewOrders(){
+  if(!initialLoadDone){
+    ORDERS.forEach(function(o){ knownOrderIds[o.id] = true; });
+    initialLoadDone = true;
+    return;
+  }
+  var newPending = [];
+  ORDERS.forEach(function(o){
+    if(!knownOrderIds[o.id]){
+      knownOrderIds[o.id] = true;
+      if(o.status !== "completed") newPending.push(o);
+    }
+  });
+  if(newPending.length){
+    fireOrderPopup(newPending[0]);
+  }
+}
+
+function startPolling(){
+  stopPolling();
+  if(!HAS_API) return;
+  pollTimer = setInterval(function(){
+    if(adminPin && document.visibilityState === "visible") refreshData(false);
+  }, 4000);
+}
+function stopPolling(){
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+}
+
+function renderTopNotifications(){
+  var container = $("topNotifications");
+  if(!container) return;
+  var pending = ORDERS.filter(function(o){ return o.status !== "completed"; });
+  var html = "";
+
+  // 1. Live Pending Orders Alert Banner at the very top
+  if(pending.length){
+    var latest = pending[0];
+    var latestItems = (latest.items || []).map(function(it){ return escapeHTML(it.name) + " × " + it.qty; }).join(", ");
+    var actionHtml = currentPage === "orders"
+      ? '<button class="mini-btn" onclick="openVerifyOrder(\''+escapeHTML(latest.id)+'\')">✅ Verify 2-Digit OTP</button>'
+      : '<button class="mini-btn" onclick="switchAdminPage(\'orders\')">🛎️ Open Orders Page →</button>';
+    html +=
+      '<div class="notif-banner order-live">'+
+        '<div class="notif-left">'+
+          '<span class="notif-dot" aria-hidden="true"></span>'+
+          '<div>'+
+            '<div class="notif-title">🔔 '+pending.length+' Pending Order'+(pending.length>1?'s':'')+' — Latest: '+escapeHTML(latest.hostel)+' · Room '+escapeHTML(latest.room)+' (₹'+latest.total+' · '+escapeHTML(latest.method)+')</div>'+
+            '<div class="notif-sub">👤 '+escapeHTML(latest.customerName)+' · 📞 <a href="tel:'+escapeHTML(latest.customerPhone)+'" style="color:inherit;font-weight:800">'+escapeHTML(latest.customerPhone)+'</a> · '+latestItems+'</div>'+
+          '</div>'+
+        '</div>'+
+        '<div class="actions">'+actionHtml+'</div>'+
+      '</div>';
+  }
+
+  // 2. Immediate Action / Event Toast Banner (Order verified, Product added, Stock updated, etc.)
+  if(actionAlert){
+    html +=
+      '<div class="notif-banner '+escapeHTML(actionAlert.type)+'">'+
+        '<div class="notif-left">'+
+          '<div>'+
+            '<div class="notif-title">'+escapeHTML(actionAlert.title)+'</div>'+
+            (actionAlert.sub ? '<div class="notif-sub">'+escapeHTML(actionAlert.sub)+'</div>' : '')+
+          '</div>'+
+        '</div>'+
+        '<button class="alt mini-btn" onclick="dismissActionAlert()">Dismiss</button>'+
+      '</div>';
+  }
+
+  // 3. Recent Activity Log Strip (shown on Orders Page)
+  if(currentPage === "orders" && notifHistory.length){
+    html +=
+      '<div class="notif-feed">'+
+        '<div class="notif-feed-head">'+
+          '<span>🔔 Order Notifications Log</span>'+
+          '<button class="alt mini-btn" style="padding:2px 8px;font-size:11px" onclick="clearNotifHistory()">Clear</button>'+
+        '</div>'+
+        '<div class="notif-feed-list">'+
+          notifHistory.map(function(n){
+            return '<div class="notif-feed-item"><span>'+escapeHTML(n.title)+(n.sub?' — <span style="color:var(--muted)">'+escapeHTML(n.sub)+'</span>':'')+'</span><span class="notif-feed-time">'+escapeHTML(n.time)+'</span></div>';
+          }).join("")+
+        '</div>'+
+      '</div>';
+  }
+
+  container.innerHTML = html;
+}
+
+function renderDashboard(){
+  renderTopNotifications();
+
+  var pendingOrders = ORDERS.filter(function(o){ return o.status !== "completed"; });
+  var completedOrders = ORDERS.filter(function(o){ return o.status === "completed"; });
+
+  // Update Page Tab Badges
+  if($("tabOrdersBadge")){
+    $("tabOrdersBadge").textContent = pendingOrders.length ? (pendingOrders.length + " new") : String(ORDERS.length);
+    $("tabOrdersBadge").classList.toggle("alert", pendingOrders.length > 0);
+  }
+  if($("tabProductsBadge")){
+    $("tabProductsBadge").textContent = String(PRODUCTS.length);
+  }
+
+  var verifiedRevenue = 0, pendingRevenue = 0, cashTotal = 0, onlineTotal = 0;
+  var prodStats = {};
+  PRODUCTS.forEach(function(p){ prodStats[p.id] = {sold:0, earned:0}; });
+
+  ORDERS.forEach(function(ord){
+    var amt = Number(ord.total || 0);
+    if(ord.status === "completed"){
+      verifiedRevenue += amt;
+      if(ord.method === "Online") onlineTotal += amt;
+      else cashTotal += amt;
+      (ord.items || []).forEach(function(it){
+        if(it.id){
+          if(!prodStats[it.id]) prodStats[it.id] = {sold:0, earned:0};
+          prodStats[it.id].sold += Number(it.qty || 0);
+          prodStats[it.id].earned += Number(it.subtotal || 0);
+        }
+      });
+    }else{
+      pendingRevenue += amt;
+    }
+  });
+
+  var totalStock = PRODUCTS.reduce(function(acc, p){ return acc + Number(p.q || 0); }, 0);
+
+  $("statsGrid").innerHTML =
+    '<div class="stat-card"><span>Verified Earnings</span><b>₹'+verifiedRevenue+'</b></div>'+
+    '<div class="stat-card"><span>Pending Orders</span><b style="color:'+(pendingOrders.length?'var(--amber)':'var(--blue-dark)')+'">'+pendingOrders.length+'</b></div>'+
+    '<div class="stat-card"><span>Completed Orders</span><b style="color:var(--green-dark)">'+completedOrders.length+'</b></div>'+
+    '<div class="stat-card"><span>Total Stock ('+PRODUCTS.length+' items)</span><b>'+totalStock+'</b></div>';
+
+  $("payBreakdown").innerHTML =
+    '<b>Verified Payment Breakdown:</b> Online UPI: <b>₹'+onlineTotal+'</b> · Cash on Delivery: <b>₹'+cashTotal+'</b>' +
+    (pendingRevenue ? ' · <span style="color:var(--amber);font-weight:750">Pending Verification: ₹'+pendingRevenue+'</span>' : '');
+
+  // Pending Orders
+  $("pendingBadge").textContent = pendingOrders.length + " pending";
+  $("pendingOrdersList").innerHTML = pendingOrders.length
+    ? pendingOrders.map(function(ord){ return renderOrderRow(ord, true); }).join("")
+    : '<div class="empty-state">Abhi koi pending order nahi hai. Naya order aate hi notification yahin aa jayega!</div>';
+
+  // Products
+  $("productsBadge").textContent = PRODUCTS.length + (PRODUCTS.length === 1 ? " item" : " items");
+  $("productsList").innerHTML = PRODUCTS.length
+    ? PRODUCTS.map(function(f){
+        var st = prodStats[f.id] || {sold:0, earned:0};
+        var thumb = f.img ? '<img src="'+escapeHTML(f.img)+'" alt="'+escapeHTML(f.n)+'">' : escapeHTML(f.e || "🍿");
+        var stockText = f.q <= 0
+          ? '<span class="pill soldout">SOLD OUT (0 left)</span>'
+          : 'Stock: <b>'+f.q+'</b>';
+        return '<div class="row-card">'+
+          '<div class="row-left">'+
+            '<div class="thumb">'+thumb+'</div>'+
+            '<div class="meta">'+
+              '<h4>'+escapeHTML(f.n)+'</h4>'+
+              '<p>Price: <b>₹'+f.p+'</b> · '+stockText+' · Sold: <b>'+st.sold+'</b> · Earned: <b style="color:var(--green-dark)">₹'+st.earned+'</b></p>'+
+            '</div>'+
+          '</div>'+
+          '<div class="actions">'+
+            '<div class="stock-pill">'+
+              '<button class="alt" aria-label="Decrease stock" onclick="adjStock(\''+escapeHTML(f.id)+'\',-1)">−</button>'+
+              '<span>'+f.q+' qty</span>'+
+              '<button aria-label="Increase stock" onclick="adjStock(\''+escapeHTML(f.id)+'\',1)">+</button>'+
+            '</div>'+
+            '<button class="alt mini-btn" onclick="openEditProduct(\''+escapeHTML(f.id)+'\')">✏️ Edit</button>'+
+            '<button class="danger mini-btn" onclick="deleteProduct(\''+escapeHTML(f.id)+'\')">Delete</button>'+
+          '</div>'+
+        '</div>';
+      }).join("")
+    : '<div class="empty-state">Koi product nahi hai. Upar form se apna pehla product upload karo!</div>';
+
+  // Completed Orders
+  $("completedBadge").textContent = completedOrders.length + " done";
+  $("clearOrdersBtn").classList.toggle("hidden", ORDERS.length === 0);
+  $("completedOrdersList").innerHTML = completedOrders.length
+    ? completedOrders.map(function(ord){ return renderOrderRow(ord, false); }).join("")
+    : '<div class="empty-state">Abhi tak koi order verify/complete nahi hua hai.</div>';
+}
+
+function renderOrderRow(ord, isPending){
+  var timeStr = new Date(ord.createdAt).toLocaleString([], {day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  var itemsText = (ord.items || []).map(function(it){
+    return escapeHTML(it.name) + " × " + it.qty + " (₹" + it.subtotal + ")";
+  }).join(", ");
+  var hostelRoom = (ord.hostel ? escapeHTML(ord.hostel) + " · " : "") + "Room " + escapeHTML(ord.room || "-");
+  var cName = escapeHTML(ord.customerName || "Customer");
+  var cPhone = escapeHTML(ord.customerPhone || "-");
+  var phoneHtml = ord.customerPhone
+    ? '<a href="tel:'+cPhone+'" style="color:var(--blue-dark);font-weight:800;text-decoration:none">📞 '+cPhone+'</a>'
+    : '📞 -';
+  var actionBtn = isPending
+    ? '<button class="mini-btn" onclick="openVerifyOrder(\''+escapeHTML(ord.id)+'\')">✅ Verify Code</button>'
+    : '<span class="pill earn">✅ Verified</span>';
+
+  return '<div class="row-card">'+
+    '<div class="row-left" style="align-items:flex-start">'+
+      '<div class="thumb">'+(isPending ? '🛎️' : '✅')+'</div>'+
+      '<div class="meta">'+
+        '<h4>'+escapeHTML(ord.id)+' · 🏠 '+hostelRoom+' · <span style="color:var(--blue-dark)">₹'+ord.total+'</span> <small style="color:var(--muted)">('+escapeHTML(ord.method || "Cash")+')</small></h4>'+
+        '<p style="color:var(--text)">👤 <b>'+cName+'</b> · '+phoneHtml+'</p>'+
+        '<p>'+itemsText+' · <small>'+escapeHTML(timeStr)+'</small></p>'+
+      '</div>'+
+    '</div>'+
+    '<div class="actions">'+
+      actionBtn+
+      '<button class="danger mini-btn" onclick="deleteOrder(\''+escapeHTML(ord.id)+'\')">Delete</button>'+
+    '</div>'+
+  '</div>';
+}
+
+// ===== MODAL HELPERS =====
+function modalHead(title){
+  return '<div class="modal-top"><h2>'+title+'</h2><button class="alt close-x" aria-label="Close" onclick="closeIt()">✕</button></div>';
+}
+function showModal(html){ $("box").innerHTML = html; $("ov").className = "show"; }
+function closeIt(){ $("ov").className = ""; }
+
+// ===== ORDER VERIFICATION =====
+function openVerifyOrder(orderId){
+  var ord = ORDERS.find(function(o){ return o.id === orderId; });
+  if(!ord) return;
+  showModal(
+    modalHead("Verify Delivery Code")+
+    '<div class="sum-card">'+
+      '<div class="sum-row"><span>Order ID</span><b>'+escapeHTML(ord.id)+'</b></div>'+
+      '<div class="sum-row"><span>Hostel &amp; Room</span><b>'+escapeHTML((ord.hostel?ord.hostel+" · ":"")+"Room "+ord.room)+'</b></div>'+
+      '<div class="sum-row"><span>Customer</span><b>'+escapeHTML(ord.customerName||"Customer")+' ('+escapeHTML(ord.customerPhone||"-")+')</b></div>'+
+      '<div class="sum-row total"><span>Amount ('+escapeHTML(ord.method||"Cash")+')</span><span>₹'+ord.total+'</span></div>'+
+    '</div>'+
+    '<label for="v_otp2">Customer ka 2-Digit Code daalo</label>'+
+    '<input id="v_otp2" type="tel" inputmode="numeric" maxlength="2" placeholder="e.g. 47" style="text-align:center;font-size:26px;font-weight:850;letter-spacing:8px" onkeydown="if(event.key===\'Enter\')submitVerifyOrder(\''+escapeHTML(ord.id)+'\')">'+
+    '<div id="v_err" class="err"></div>'+
+    '<div class="row"><button class="alt" onclick="closeIt()">Cancel</button><button id="v_btn" onclick="submitVerifyOrder(\''+escapeHTML(ord.id)+'\')">Verify &amp; Complete</button></div>'
+  );
+  $("v_otp2").focus();
+}
+
+function submitVerifyOrder(orderId){
+  var otp2 = $("v_otp2").value.trim();
+  if(!/^\d{2}$/.test(otp2)){
+    $("v_err").textContent = "Please enter the 2-digit number.";
+    return;
+  }
+  if(!HAS_API){
+    var ord = ORDERS.find(function(o){ return o.id === orderId; });
+    if(!ord){ closeIt(); return; }
+    if(ord.status === "completed"){
+      $("v_err").textContent = "Ye order pehle hi verify ho chuka hai.";
+      return;
+    }
+    if(String(ord.otp2) !== otp2){
+      $("v_err").textContent = "Galat 2-digit number! Customer ke phone se sahi code pooch kar daalo.";
+      return;
+    }
+    // Check and deduct stock ONLY after OTP matches
+    var items = ord.items || [];
+    for(var i = 0; i < items.length; i++){
+      var prod = PRODUCTS.find(function(p){ return p.id === items[i].id; });
+      if(prod && Number(prod.q || 0) < Number(items[i].qty || 0)){
+        $("v_err").textContent = prod.n + " ka stock kam hai (" + prod.q + " bacha hai).";
+        return;
+      }
+    }
+    items.forEach(function(it){
+      var prod = PRODUCTS.find(function(p){ return p.id === it.id; });
+      if(prod) prod.q = Math.max(0, Number(prod.q || 0) - Number(it.qty || 0));
+    });
+    ord.status = "completed";
+    ord.completedAt = Date.now();
+    ord.verifiedBy = "Admin";
+    saveLocalData();
+    closeIt();
+    pushTopNotification("success", "✅ Order Verified & Stock Updated: " + ord.id, (ord.hostel||"") + " Room " + ord.room + " · ₹" + ord.total + " finalized!", true);
+    renderDashboard();
+    return;
+  }
+
+  $("v_btn").disabled = true;
+  apiFetch("/api/orders/" + encodeURIComponent(orderId) + "/verify", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({otp2:otp2, verifiedBy:"Admin"})
+  })
+  .then(function(res){
+    $("v_btn").disabled = false;
+    if(!res.ok){
+      $("v_err").textContent = (res.data && res.data.error) || "Verification failed.";
+      return;
+    }
+    var ord = res.data.order;
+    closeIt();
+    pushTopNotification("success", "✅ Order Verified & Stock Updated: " + ord.id, (ord.hostel||"") + " Room " + ord.room + " · ₹" + ord.total + " finalized!", true);
+    refreshData(false);
+  })
+  .catch(function(err){
+    $("v_btn").disabled = false;
+    $("v_err").textContent = (err && err.message) || "Network error.";
+  });
+}
+
+// ===== INLINE PRODUCT UPLOAD (PRODUCTS PAGE) =====
+function previewUploadImage(input){
+  var file = input && input.files && input.files[0];
+  $("up_err").textContent = "";
+  if(!file){
+    uploadImgData = "";
+    $("upPreviewBox").innerHTML = '<span style="font-size:28px">📷</span><span>Click to Upload Product Image</span>';
+    return;
+  }
+  processImageFile(file, function(img){
+    uploadImgData = img || "";
+    $("upPreviewBox").innerHTML = '<img src="'+escapeHTML(uploadImgData)+'" alt="Product preview">';
+  }, function(msg){
+    uploadImgData = "";
+    $("up_err").textContent = msg;
+    $("upPreviewBox").innerHTML = '<span style="font-size:28px">📷</span><span>Click to Upload Product Image</span>';
+  });
+}
+
+function resetUploadForm(){
+  uploadImgData = "";
+  if($("up_name")) $("up_name").value = "";
+  if($("up_price")) $("up_price").value = "";
+  if($("up_qty")) $("up_qty").value = "";
+  if($("up_file")) $("up_file").value = "";
+  if($("up_err")) $("up_err").textContent = "";
+  if($("upPreviewBox")) $("upPreviewBox").innerHTML = '<span style="font-size:28px">📷</span><span>Click to Upload Product Image</span>';
+}
+
+function submitUploadProduct(){
+  var n = $("up_name").value.trim();
+  var p = +$("up_price").value;
+  var q = +$("up_qty").value;
+  var f = $("up_file").files[0];
+  $("up_err").textContent = "";
+  if(!n || !Number.isFinite(p) || p <= 0 || !Number.isInteger(p) || $("up_qty").value === "" || !Number.isInteger(q) || q < 0){
+    $("up_err").textContent = "Valid product title, whole-number price aur quantity bharo.";
+    return;
+  }
+  $("up_btn").disabled = true;
+  var saveWithImg = function(img){
+    if(!HAS_API){
+      PRODUCTS.push({id:"p_"+Date.now().toString(36), n:n, p:p, q:q, e:"🍿", img:img||""});
+      saveLocalData();
+      $("up_btn").disabled = false;
+      resetUploadForm();
+      pushTopNotification("success", "📤 Product Uploaded: " + n, "₹" + p + " · Quantity: " + q + " (Live on User Page!)", true);
+      renderDashboard();
+      return;
+    }
+    apiFetch("/api/products", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({n:n, p:p, q:q, e:"🍿", img:img||""})
+    })
+    .then(function(res){
+      $("up_btn").disabled = false;
+      if(!res.ok){
+        $("up_err").textContent = (res.data && res.data.error) || "Could not upload product.";
+        return;
+      }
+      resetUploadForm();
+      pushTopNotification("success", "📤 Product Uploaded: " + n, "₹" + p + " · Quantity: " + q + " (Live on User Page!)", true);
+      refreshData(false);
+    })
+    .catch(function(err){
+      $("up_btn").disabled = false;
+      $("up_err").textContent = (err && err.message) || "Network error.";
+    });
+  };
+
+  if(uploadImgData){
+    saveWithImg(uploadImgData);
+  }else{
+    processImageFile(f, saveWithImg, function(msg){
+      $("up_btn").disabled = false;
+      $("up_err").textContent = msg;
+    });
+  }
+}
+
+// ===== PRODUCT CRUD =====
+function processImageFile(file, onDone, onErr){
+  if(!file){ onDone(""); return; }
+  if(file.size > 5 * 1024 * 1024){ onErr("Photo must be 5 MB or smaller."); return; }
+  var r = new FileReader();
+  r.onerror = function(){ onErr("Photo could not be read."); };
+  r.onload = function(){
+    var im = new Image();
+    im.onerror = function(){ onErr("Photo could not be opened."); };
+    im.onload = function(){
+      var s = Math.min(1, 400 / Math.max(im.width, im.height));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s));
+      c.height = Math.max(1, Math.round(im.height * s));
+      var ctx = c.getContext("2d");
+      if(!ctx){ onErr("Photo processing unavailable."); return; }
+      ctx.drawImage(im, 0, 0, c.width, c.height);
+      onDone(c.toDataURL("image/jpeg", 0.78));
+    };
+    im.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+
+function openAddProduct(){
+  showModal(
+    modalHead("Add New Product")+
+    '<label for="ap_name">Product Title</label><input id="ap_name" placeholder="e.g. Kurkure Masala Munch">'+
+    '<label for="ap_price">Price (₹)</label><input id="ap_price" type="number" min="1" step="1" placeholder="e.g. 20">'+
+    '<label for="ap_qty">Stock Quantity</label><input id="ap_qty" type="number" min="0" step="1" placeholder="e.g. 25">'+
+    '<label for="ap_file">Product Photo (optional)</label><input id="ap_file" type="file" accept="image/*">'+
+    '<div id="ap_err" class="err"></div>'+
+    '<div class="row"><button class="alt" onclick="closeIt()">Cancel</button><button id="ap_btn" onclick="submitAddProduct()">Add Product</button></div>'
+  );
+  $("ap_name").focus();
+}
+
+function submitAddProduct(){
+  var n = $("ap_name").value.trim();
+  var p = +$("ap_price").value;
+  var q = +$("ap_qty").value;
+  var f = $("ap_file").files[0];
+  if(!n || !Number.isFinite(p) || p <= 0 || !Number.isInteger(p) || $("ap_qty").value === "" || !Number.isInteger(q) || q < 0){
+    $("ap_err").textContent = "Valid title, whole-number price aur non-negative stock bharo.";
+    return;
+  }
+  $("ap_btn").disabled = true;
+  processImageFile(f, function(img){
+    if(!HAS_API){
+      PRODUCTS.push({id:"p_"+Date.now().toString(36), n:n, p:p, q:q, e:"🍿", img:img||""});
+      saveLocalData();
+      closeIt();
+      pushTopNotification("success", "➕ Product Added: " + n, "₹" + p + " · Stock: " + q, true);
+      renderDashboard();
+      return;
+    }
+    apiFetch("/api/products", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({n:n, p:p, q:q, e:"🍿", img:img||""})
+    })
+    .then(function(res){
+      $("ap_btn").disabled = false;
+      if(!res.ok){
+        $("ap_err").textContent = (res.data && res.data.error) || "Could not add product.";
+        return;
+      }
+      closeIt();
+      pushTopNotification("success", "➕ Product Added: " + n, "₹" + p + " · Stock: " + q, true);
+      refreshData(false);
+    })
+    .catch(function(err){
+      $("ap_btn").disabled = false;
+      $("ap_err").textContent = (err && err.message) || "Network error.";
+    });
+  }, function(msg){
+    $("ap_btn").disabled = false;
+    $("ap_err").textContent = msg;
+  });
+}
+
+function adjStock(id, delta){
+  var item = PRODUCTS.find(function(f){ return f.id === id; });
+  if(!item) return;
+  if(!HAS_API){
+    item.q = Math.max(0, Number(item.q || 0) + delta);
+    saveLocalData();
+    pushTopNotification("info", "📦 Stock Updated: " + item.n, "New stock: " + item.q + " qty", false);
+    renderDashboard();
+    return;
+  }
+  apiFetch("/api/products/" + encodeURIComponent(id), {
+    method:"PATCH",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({delta:delta})
+  })
+  .then(function(res){
+    if(!res.ok) return;
+    var p = res.data.product;
+    pushTopNotification("info", "📦 Stock Updated: " + p.n, "New stock: " + p.q + " qty", false);
+    refreshData(false);
+  })
+  .catch(function(){});
+}
+
+function openEditProduct(id){
+  var item = PRODUCTS.find(function(f){ return f.id === id; });
+  if(!item) return;
+  showModal(
+    modalHead("Edit Product")+
+    '<label for="ed_name">Product Title</label><input id="ed_name" value="'+escapeHTML(item.n)+'">'+
+    '<label for="ed_price">Price (₹)</label><input id="ed_price" type="number" min="1" step="1" value="'+item.p+'">'+
+    '<label for="ed_qty">Stock Quantity</label><input id="ed_qty" type="number" min="0" step="1" value="'+item.q+'">'+
+    '<label for="ed_file">Change Photo (optional)</label><input id="ed_file" type="file" accept="image/*">'+
+    '<div id="ed_err" class="err"></div>'+
+    '<div class="row"><button class="alt" onclick="closeIt()">Cancel</button><button id="ed_btn" onclick="submitEditProduct(\''+escapeHTML(id)+'\')">Save Changes</button></div>'
+  );
+}
+
+function submitEditProduct(id){
+  var item = PRODUCTS.find(function(f){ return f.id === id; });
+  if(!item) return;
+  var n = $("ed_name").value.trim();
+  var p = +$("ed_price").value;
+  var q = +$("ed_qty").value;
+  var f = $("ed_file").files[0];
+  if(!n || !Number.isFinite(p) || p <= 0 || !Number.isInteger(p) || $("ed_qty").value === "" || !Number.isInteger(q) || q < 0){
+    $("ed_err").textContent = "Valid title, price aur stock daalo.";
+    return;
+  }
+  $("ed_btn").disabled = true;
+  processImageFile(f, function(img){
+    if(!HAS_API){
+      item.n = n; item.p = p; item.q = q;
+      if(img) item.img = img;
+      saveLocalData();
+      closeIt();
+      pushTopNotification("success", "✏️ Product Updated: " + n, "₹" + p + " · Stock: " + q, false);
+      renderDashboard();
+      return;
+    }
+    var payload = {n:n, p:p, q:q};
+    if(img) payload.img = img;
+    apiFetch("/api/products/" + encodeURIComponent(id), {
+      method:"PATCH",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload)
+    })
+    .then(function(res){
+      $("ed_btn").disabled = false;
+      if(!res.ok){
+        $("ed_err").textContent = (res.data && res.data.error) || "Update failed.";
+        return;
+      }
+      closeIt();
+      pushTopNotification("success", "✏️ Product Updated: " + n, "₹" + p + " · Stock: " + q, false);
+      refreshData(false);
+    })
+    .catch(function(err){
+      $("ed_btn").disabled = false;
+      $("ed_err").textContent = (err && err.message) || "Network error.";
+    });
+  }, function(msg){
+    $("ed_btn").disabled = false;
+    $("ed_err").textContent = msg;
+  });
+}
+
+function deleteProduct(id){
+  var item = PRODUCTS.find(function(f){ return f.id === id; });
+  if(!item) return;
+  if(!confirm("Delete product \"" + item.n + "\"?")) return;
+  if(!HAS_API){
+    PRODUCTS = PRODUCTS.filter(function(f){ return f.id !== id; });
+    saveLocalData();
+    pushTopNotification("info", "🗑️ Product Deleted", item.n + " removed from menu.", false);
+    renderDashboard();
+    return;
+  }
+  apiFetch("/api/products/" + encodeURIComponent(id), {method:"DELETE"})
+    .then(function(res){
+      if(!res.ok) return;
+      pushTopNotification("info", "🗑️ Product Deleted", item.n + " removed from menu.", false);
+      refreshData(false);
+    })
+    .catch(function(){});
+}
+
+function deleteOrder(orderId){
+  if(!confirm("Delete order " + orderId + "?")) return;
+  if(!HAS_API){
+    ORDERS = ORDERS.filter(function(o){ return o.id !== orderId; });
+    saveLocalData();
+    pushTopNotification("info", "🗑️ Order Deleted", orderId, false);
+    renderDashboard();
+    return;
+  }
+  apiFetch("/api/orders/" + encodeURIComponent(orderId), {method:"DELETE"})
+    .then(function(res){
+      if(!res.ok) return;
+      pushTopNotification("info", "🗑️ Order Deleted", orderId, false);
+      refreshData(false);
+    })
+    .catch(function(){});
+}
+
+function clearAllOrders(){
+  if(!confirm("Clear all order history? This cannot be undone.")) return;
+  if(!HAS_API){
+    ORDERS = [];
+    saveLocalData();
+    pushTopNotification("info", "🧹 All Orders Cleared", "", false);
+    renderDashboard();
+    return;
+  }
+  apiFetch("/api/orders", {method:"DELETE"})
+    .then(function(res){
+      if(!res.ok) return;
+      pushTopNotification("info", "🧹 All Orders Cleared", "", false);
+      refreshData(false);
+    })
+    .catch(function(){});
+}
+
+function exportJson(){
+  var box = $("exportBox");
+  box.style.display = "block";
+  box.value = JSON.stringify({products:PRODUCTS, orders:ORDERS}, null, 2);
+  box.select();
+  pushTopNotification("info", "📤 JSON Exported", "Neeche text box me copy karne ke liye ready hai.", false);
+}
+
+// Cross-tab sync when opened locally in same browser
+window.addEventListener("storage", function(e){
+  if(!adminPin) return;
+  if(e.key === "bh_orders" || e.key === "bh_food"){
+    refreshData(false);
+  }
+});
+
+window.addEventListener("hashchange", function(){
+  if(!adminPin) return;
+  switchAdminPage(location.hash === "#products" ? "products" : "orders");
+});
+
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && $("ov").className === "show") closeIt();
+});
+
+// Register Admin PWA Service Worker
+if("serviceWorker" in navigator && HAS_API){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("/admin-sw.js", {scope:"/"}).catch(function(){});
+  });
+}
+
+// Restore admin session if still open in same tab
+(function init(){
+  syncInstallButtons();
+  var saved = "";
+  try{ saved = sessionStorage.getItem(SESSION_KEY) || ""; }catch(e){}
+  if(saved && HAS_API){
+    fetch("/api/auth/admin", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({pin:saved})
+    })
+    .then(function(r){ return r.ok ? enterAdmin(saved) : lockAdmin(); })
+    .catch(function(){ lockAdmin(); });
+  }else if(saved && !HAS_API && saved === ADMIN_PIN_FALLBACK){
+    enterAdmin(saved);
+  }else{
+    $("adminPinInput").focus();
+  }
+})();
+</script>
+</body>
+</html>

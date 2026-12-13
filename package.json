@@ -1,0 +1,14 @@
+{
+  "name": "hostel-craving",
+  "version": "1.0.0",
+  "description": "HOSTEL CRAVING - Hostel Snacks & Quick Room Delivery",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1"
+  }
+}

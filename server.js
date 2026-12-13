@@ -1,0 +1,527 @@
+require("dotenv").config();
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { neon } = require("@neondatabase/serverless");
+
+const PORT = Number(process.env.PORT || 8000);
+const BRAND_NAME = "HOSTEL CRAVING";
+const MAIN_PHONE = "8302856814";
+const ADMIN_PIN = process.env.ADMIN_PIN || "3943";
+const MASTER_PIN = process.env.MASTER_PIN || "0000";
+
+if (!process.env.DATABASE_URL) {
+  console.error("ERROR: DATABASE_URL is missing in .env");
+  process.exit(1);
+}
+
+const sql = neon(process.env.DATABASE_URL);
+
+const DEFAULT_FOOD = [
+  { id: "p1", n: "Uncle Chipps Spicy Treat", p: 30, q: 50, e: "", img: "uncle-chipps-spicy-treat.jpg", sellerPhone: MAIN_PHONE, sellerName: BRAND_NAME },
+  { id: "p2", n: "Lay's Cream & Onion", p: 30, q: 50, e: "", img: "lays-cream-onion.jpg", sellerPhone: MAIN_PHONE, sellerName: BRAND_NAME },
+  { id: "p3", n: "Lay's Magic Masala", p: 30, q: 50, e: "", img: "lays-magic-masala.jpg", sellerPhone: MAIN_PHONE, sellerName: BRAND_NAME }
+];
+
+async function initDb() {
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS sellers (
+      phone VARCHAR(20) PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    )
+  `);
+
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      price INTEGER NOT NULL CHECK (price > 0),
+      qty INTEGER NOT NULL CHECK (qty >= 0),
+      emoji TEXT NOT NULL DEFAULT '🍿',
+      img TEXT NOT NULL DEFAULT '',
+      seller_phone VARCHAR(20) NOT NULL DEFAULT '8302856814',
+      seller_name TEXT NOT NULL DEFAULT 'HOSTEL CRAVING',
+      created_at BIGINT NOT NULL
+    )
+  `);
+
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY,
+      customer_name TEXT NOT NULL,
+      customer_phone VARCHAR(20) NOT NULL,
+      hostel VARCHAR(10) NOT NULL,
+      room TEXT NOT NULL,
+      method VARCHAR(20) NOT NULL,
+      total INTEGER NOT NULL,
+      otp2 VARCHAR(2) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      verified_by TEXT DEFAULT '',
+      items JSONB NOT NULL,
+      created_at BIGINT NOT NULL,
+      completed_at BIGINT
+    )
+  `);
+
+  await sql.query(
+    `INSERT INTO sellers (phone, name, created_at) VALUES ($1, $2, $3) ON CONFLICT (phone) DO NOTHING`,
+    [MAIN_PHONE, BRAND_NAME, Date.now()]
+  );
+
+  const countRows = await sql.query(`SELECT COUNT(*)::int AS cnt FROM products`);
+  if (countRows[0].cnt === 0) {
+    const now = Date.now();
+    for (let i = 0; i < DEFAULT_FOOD.length; i++) {
+      const f = DEFAULT_FOOD[i];
+      await sql.query(
+        `INSERT INTO products (id, name, price, qty, emoji, img, seller_phone, seller_name, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+        [f.id, f.n, f.p, f.q, f.e, f.img, f.sellerPhone, f.sellerName, now + i]
+      );
+    }
+  }
+  console.log("Neon Postgres tables ready.");
+}
+
+function mapProduct(row) {
+  return {
+    id: row.id,
+    n: row.name,
+    p: Number(row.price),
+    q: Number(row.qty),
+    e: row.emoji || "",
+    img: row.img || "",
+    sellerPhone: row.seller_phone,
+    sellerName: row.seller_name
+  };
+}
+
+function mapOrder(row, includeOtp) {
+  let items = [];
+  if (Array.isArray(row.items)) items = row.items;
+  else if (typeof row.items === "string") {
+    try { items = JSON.parse(row.items); } catch { items = []; }
+  }
+  const out = {
+    id: row.id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    hostel: row.hostel,
+    room: row.room,
+    method: row.method,
+    total: Number(row.total),
+    status: row.status,
+    verifiedBy: row.verified_by || "",
+    items: Array.isArray(items) ? items : [],
+    createdAt: Number(row.created_at),
+    completedAt: row.completed_at ? Number(row.completed_at) : null
+  };
+  if (includeOtp) out.otp2 = row.otp2;
+  return out;
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+      if (raw.length > 6 * 1024 * 1024) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function cleanPhone(v) {
+  return String(v || "").replace(/\D/g, "").slice(-10);
+}
+
+function isAdminReq(req) {
+  const pin = String(req.headers["x-admin-pin"] || req.headers["x-master-pin"] || "").trim();
+  return pin === ADMIN_PIN || pin === MASTER_PIN;
+}
+function isSellerOrAdminReq(req) {
+  if (isAdminReq(req)) return true;
+  const sp = cleanPhone(req.headers["x-seller-phone"]);
+  return sp.length === 10;
+}
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".json": "application/json; charset=utf-8"
+};
+
+function serveStatic(req, res, pathname) {
+  let rel = decodeURIComponent(pathname);
+  if (rel === "/" || rel === "/index.html") rel = "/BH CRAVING.html";
+  if (rel === "/admin" || rel === "/admin/") rel = "/admin.html";
+  const safePath = path.normalize(rel).replace(/^(\.\.[/\\])+/, "");
+  const fullPath = path.join(__dirname, safePath);
+  if (!fullPath.startsWith(__dirname)) {
+    res.writeHead(403);
+    return res.end("Forbidden");
+  }
+  fs.readFile(fullPath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Not found");
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const noCache = ext === ".html" || ext === ".webmanifest" || safePath.endsWith("admin-sw.js");
+    res.writeHead(200, {
+      "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "Cache-Control": noCache ? "no-store" : "public, max-age=3600"
+    });
+    res.end(data);
+  });
+}
+
+async function handleApi(req, res, urlObj) {
+  const p = urlObj.pathname;
+  const m = req.method;
+
+  try {
+    if (m === "GET" && p === "/api/health") {
+      await sql.query("SELECT 1");
+      return sendJson(res, 200, { ok: true, db: "neon" });
+    }
+
+    if (m === "GET" && p === "/api/products") {
+      const rows = await sql.query("SELECT * FROM products ORDER BY created_at ASC");
+      return sendJson(res, 200, { products: rows.map(mapProduct) });
+    }
+
+    if (m === "POST" && p === "/api/products") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const b = await readBody(req);
+      const name = String(b.n || "").trim();
+      const price = Number(b.p);
+      const qty = Number(b.q);
+      if (!name || !Number.isInteger(price) || price <= 0 || !Number.isInteger(qty) || qty < 0) {
+        return sendJson(res, 400, { error: "Valid title, price aur non-negative stock bharo." });
+      }
+      const id = "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      const sellerPhone = cleanPhone(b.sellerPhone) || MAIN_PHONE;
+      const sellerName = String(b.sellerName || BRAND_NAME).trim() || BRAND_NAME;
+      const rows = await sql.query(
+        `INSERT INTO products (id, name, price, qty, emoji, img, seller_phone, seller_name, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        [id, name, price, qty, b.e || "🍿", String(b.img || ""), sellerPhone, sellerName, Date.now()]
+      );
+      return sendJson(res, 201, { product: mapProduct(rows[0]) });
+    }
+
+    const prodMatch = p.match(/^\/api\/products\/([^/]+)$/);
+    if (prodMatch) {
+      const id = decodeURIComponent(prodMatch[1]);
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      if (m === "PATCH") {
+        const b = await readBody(req);
+        const cur = await sql.query("SELECT * FROM products WHERE id = $1", [id]);
+        if (!cur.length) return sendJson(res, 404, { error: "Product not found" });
+        const row = cur[0];
+        const nextName = b.n !== undefined ? String(b.n).trim() : row.name;
+        const nextPrice = b.p !== undefined ? Number(b.p) : Number(row.price);
+        let nextQty = Number(row.qty);
+        if (b.delta !== undefined) nextQty = Math.max(0, nextQty + Number(b.delta));
+        else if (b.q !== undefined) nextQty = Number(b.q);
+        const nextImg = b.img !== undefined ? String(b.img) : row.img;
+        if (!nextName || !Number.isInteger(nextPrice) || nextPrice <= 0 || !Number.isInteger(nextQty) || nextQty < 0) {
+          return sendJson(res, 400, { error: "Invalid product fields" });
+        }
+        const u = await sql.query(
+          `UPDATE products SET name=$1, price=$2, qty=$3, img=$4 WHERE id=$5 RETURNING *`,
+          [nextName, nextPrice, nextQty, nextImg, id]
+        );
+        return sendJson(res, 200, { product: mapProduct(u[0]) });
+      }
+      if (m === "DELETE") {
+        await sql.query("DELETE FROM products WHERE id = $1", [id]);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
+    if (m === "POST" && p === "/api/auth/admin") {
+      const b = await readBody(req);
+      const pin = String(b.pin || "").trim();
+      if (pin !== ADMIN_PIN && pin !== MASTER_PIN) {
+        return sendJson(res, 401, { error: "Galat PIN! Sahi 4-digit Admin PIN daalo." });
+      }
+      return sendJson(res, 200, { ok: true, role: "admin" });
+    }
+
+    if (m === "POST" && p === "/api/auth/seller") {
+      const b = await readBody(req);
+      const pin = String(b.pin || "").trim();
+      const mode = b.mode;
+      if (pin === MASTER_PIN) {
+        return sendJson(res, 200, { role: "master" });
+      }
+      if (pin !== ADMIN_PIN) {
+        return sendJson(res, 401, { error: "Galat PIN! To know the PIN, call " + MAIN_PHONE + "." });
+      }
+      const phone = cleanPhone(b.phone);
+      if (phone.length !== 10) {
+        return sendJson(res, 400, { error: "Valid 10-digit mobile number daalo." });
+      }
+      if (mode === "new") {
+        const name = String(b.name || "").trim();
+        if (name.length < 2) return sendJson(res, 400, { error: "Please enter your valid name." });
+        const up = await sql.query(
+          `INSERT INTO sellers (phone, name, created_at) VALUES ($1, $2, $3)
+           ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name RETURNING phone, name, created_at`,
+          [phone, name, Date.now()]
+        );
+        return sendJson(res, 200, { role: "seller", seller: up[0] });
+      }
+      const found = await sql.query("SELECT phone, name, created_at FROM sellers WHERE phone = $1", [phone]);
+      if (!found.length) {
+        return sendJson(res, 404, { error: "Ye number registered nahi hai. Pehle 'New Seller' se register karein." });
+      }
+      return sendJson(res, 200, { role: "seller", seller: found[0] });
+    }
+
+    if (m === "GET" && p === "/api/orders") {
+      if (!isSellerOrAdminReq(req)) return sendJson(res, 403, { error: "Seller or Admin login required" });
+      const rows = await sql.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200");
+      return sendJson(res, 200, { orders: rows.map((row) => mapOrder(row, false)) });
+    }
+
+    if (m === "POST" && p === "/api/orders") {
+      const b = await readBody(req);
+      const customerName = String(b.customerName || "").trim();
+      const customerPhone = cleanPhone(b.customerPhone);
+      const hostel = String(b.hostel || "").trim();
+      const room = String(b.room || "").trim();
+      const method = b.method === "Online" ? "Online" : "Cash";
+      const reqItems = Array.isArray(b.items) ? b.items : [];
+
+      if (customerName.length < 2) return sendJson(res, 400, { error: "Apna valid name daalo." });
+      if (customerPhone.length !== 10) return sendJson(res, 400, { error: "Valid 10-digit phone number daalo." });
+      if (!["BH1", "BH2", "GH"].includes(hostel)) return sendJson(res, 400, { error: "Hostel select karo (BH1, BH2 ya GH)." });
+      if (!room) return sendJson(res, 400, { error: "Room number daalo pehle." });
+      if (!reqItems.length) return sendJson(res, 400, { error: "Cart empty hai." });
+
+      const ids = [...new Set(reqItems.map((it) => String(it.id || "")))];
+      const dbProds = await sql.query("SELECT * FROM products WHERE id = ANY($1)", [ids]);
+      const prodMap = {};
+      dbProds.forEach((row) => { prodMap[row.id] = row; });
+
+      const orderItems = [];
+      const qtyByProd = {};
+      let total = 0;
+      for (const it of reqItems) {
+        const qty = Number(it.qty);
+        const prod = prodMap[String(it.id || "")];
+        if (!prod || !Number.isInteger(qty) || qty <= 0) {
+          return sendJson(res, 400, { error: "Invalid item in cart." });
+        }
+        qtyByProd[prod.id] = (qtyByProd[prod.id] || 0) + qty;
+        if (Number(prod.qty) < qtyByProd[prod.id]) {
+          return sendJson(res, 400, { error: prod.name + " ka stock kam hai ya sold out ho gaya hai." });
+        }
+        const subtotal = Number(prod.price) * qty;
+        total += subtotal;
+        orderItems.push({
+          id: prod.id,
+          name: prod.name,
+          qty,
+          price: Number(prod.price),
+          subtotal,
+          sellerPhone: prod.seller_phone,
+          sellerName: prod.seller_name
+        });
+      }
+
+      const id = "ORD-" + Date.now().toString(36).toUpperCase();
+      const otp2 = String(Math.floor(10 + Math.random() * 90));
+      const now = Date.now();
+
+      // Stock is NOT deducted here; it is deducted only when OTP is verified by the seller/admin.
+      const insertedRows = await sql.query(
+        `INSERT INTO orders (id, customer_name, customer_phone, hostel, room, method, total, otp2, status, items, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9::jsonb, $10) RETURNING *`,
+        [id, customerName, customerPhone, hostel, room, method, total, otp2, JSON.stringify(orderItems), now]
+      );
+      return sendJson(res, 201, { order: mapOrder(insertedRows[0], true) });
+    }
+
+    if (m === "DELETE" && p === "/api/orders") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      await sql.query("DELETE FROM orders");
+      return sendJson(res, 200, { ok: true });
+    }
+
+    const orderStatusMatch = p.match(/^\/api\/orders\/([^/]+)\/status$/);
+    if (orderStatusMatch && m === "GET") {
+      const id = decodeURIComponent(orderStatusMatch[1]);
+      const rows = await sql.query("SELECT id, status, completed_at FROM orders WHERE id = $1", [id]);
+      if (!rows.length) return sendJson(res, 404, { error: "Order not found" });
+      return sendJson(res, 200, {
+        id: rows[0].id,
+        status: rows[0].status,
+        completedAt: rows[0].completed_at ? Number(rows[0].completed_at) : null
+      });
+    }
+
+    const verifyMatch = p.match(/^\/api\/orders\/([^/]+)\/verify$/);
+    if (verifyMatch && m === "POST") {
+      if (!isSellerOrAdminReq(req)) return sendJson(res, 403, { error: "Seller or Admin login required" });
+      const id = decodeURIComponent(verifyMatch[1]);
+      const b = await readBody(req);
+      const otp2 = String(b.otp2 || "").trim();
+      if (!/^\d{2}$/.test(otp2)) {
+        return sendJson(res, 400, { error: "Please enter the 2-digit number." });
+      }
+      const cur = await sql.query("SELECT * FROM orders WHERE id = $1", [id]);
+      if (!cur.length) return sendJson(res, 404, { error: "Order not found" });
+      if (cur[0].status === "completed") {
+        return sendJson(res, 400, { error: "Ye order pehle hi verify ho chuka hai." });
+      }
+      if (cur[0].otp2 !== otp2) {
+        return sendJson(res, 400, { error: "Galat 2-digit number! Customer ke phone se sahi 2-digit code pooch kar daalo." });
+      }
+
+      let orderItems = [];
+      if (Array.isArray(cur[0].items)) orderItems = cur[0].items;
+      else if (typeof cur[0].items === "string") {
+        try { orderItems = JSON.parse(cur[0].items); } catch { orderItems = []; }
+      }
+
+      const qtyByProd = {};
+      for (const it of orderItems) {
+        const pid = String(it && it.id ? it.id : "");
+        const q = Number(it && it.qty ? it.qty : 0);
+        if (pid && Number.isInteger(q) && q > 0) {
+          qtyByProd[pid] = (qtyByProd[pid] || 0) + q;
+        }
+      }
+
+      const prodIds = Object.keys(qtyByProd);
+      const existingMap = {};
+      if (prodIds.length) {
+        const prodRows = await sql.query("SELECT id, name, qty FROM products WHERE id = ANY($1)", [prodIds]);
+        prodRows.forEach((row) => { existingMap[row.id] = row; });
+        for (const pid of prodIds) {
+          const prod = existingMap[pid];
+          if (prod && Number(prod.qty) < qtyByProd[pid]) {
+            return sendJson(res, 400, {
+              error: prod.name + " ka stock kam hai (" + prod.qty + " bacha hai). Quantity check karo."
+            });
+          }
+        }
+      }
+
+      try {
+        const verifiedBy = String(b.verifiedBy || "Admin");
+        const completedAt = Date.now();
+        const txRes = await sql.transaction((tx) => {
+          const queries = [];
+          for (const pid of prodIds) {
+            if (existingMap[pid]) {
+              queries.push(
+                tx.query(`UPDATE products SET qty = qty - $1 WHERE id = $2 AND qty >= $1`, [qtyByProd[pid], pid])
+              );
+            }
+          }
+          queries.push(
+            tx.query(
+              `UPDATE orders SET status='completed', completed_at=$1, verified_by=$2 WHERE id=$3 AND status <> 'completed' RETURNING *`,
+              [completedAt, verifiedBy, id]
+            )
+          );
+          return queries;
+        });
+        const updRows = txRes[txRes.length - 1];
+        if (!updRows || !updRows.length) {
+          return sendJson(res, 400, { error: "Order verify nahi ho saka. Dubara try karein." });
+        }
+        return sendJson(res, 200, { order: mapOrder(updRows[0], false) });
+      } catch (txErr) {
+        return sendJson(res, 400, { error: "Stock kam hai ya order verify nahi ho saka." });
+      }
+    }
+
+    const orderIdMatch = p.match(/^\/api\/orders\/([^/]+)$/);
+    if (orderIdMatch && m === "DELETE") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const id = decodeURIComponent(orderIdMatch[1]);
+      await sql.query("DELETE FROM orders WHERE id = $1", [id]);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (m === "GET" && (p === "/api/admin/summary" || p === "/api/master/summary")) {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const [sRows, pRows, oRows] = await Promise.all([
+        sql.query("SELECT phone, name, created_at FROM sellers ORDER BY created_at ASC"),
+        sql.query("SELECT * FROM products ORDER BY created_at ASC"),
+        sql.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300")
+      ]);
+      return sendJson(res, 200, {
+        sellers: sRows,
+        products: pRows.map(mapProduct),
+        orders: oRows.map((row) => mapOrder(row, false))
+      });
+    }
+
+    const sellerDelMatch = p.match(/^\/api\/sellers\/([^/]+)$/);
+    if (sellerDelMatch && m === "DELETE") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const phone = cleanPhone(decodeURIComponent(sellerDelMatch[1]));
+      if (phone === MAIN_PHONE) return sendJson(res, 400, { error: "Main store cannot be removed" });
+      await sql.query("DELETE FROM products WHERE seller_phone = $1", [phone]);
+      await sql.query("DELETE FROM sellers WHERE phone = $1", [phone]);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    return sendJson(res, 404, { error: "API route not found" });
+  } catch (err) {
+    console.error("API error:", err);
+    return sendJson(res, 500, { error: err.message || "Server error" });
+  }
+}
+
+initDb()
+  .then(() => {
+    const server = http.createServer((req, res) => {
+      const urlObj = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+      if (urlObj.pathname.startsWith("/api/")) {
+        return handleApi(req, res, urlObj);
+      }
+      return serveStatic(req, res, urlObj.pathname);
+    });
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(`HOSTEL CRAVING server running at http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error("Failed to initialize Neon DB:", err);
+    process.exit(1);
+  });
