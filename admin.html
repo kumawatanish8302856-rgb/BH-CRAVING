@@ -651,8 +651,33 @@ textarea{
 <script>
 var BRAND_NAME = "HOSTEL CRAVING";
 var ADMIN_PIN_FALLBACK = "3943";
-var HAS_API = location.protocol === "http:" || location.protocol === "https:";
+var IS_WEB = location.protocol === "http:" || location.protocol === "https:";
+var API_CHECKED = !IS_WEB;
+var HAS_API = false;
+var apiProbePromise = null;
 var SESSION_KEY = "bh_admin_pin";
+var DEFAULT_FOOD = [
+  {id:"p1",n:"Uncle Chipps Spicy Treat",p:30,q:50,e:"",img:"uncle-chipps-spicy-treat.jpg"},
+  {id:"p2",n:"Lay's Cream & Onion",p:30,q:50,e:"",img:"lays-cream-onion.jpg"},
+  {id:"p3",n:"Lay's Magic Masala",p:30,q:50,e:"",img:"lays-magic-masala.jpg"}
+];
+
+function ensureApiProbe(){
+  if(API_CHECKED) return Promise.resolve(HAS_API);
+  if(apiProbePromise) return apiProbePromise;
+  apiProbePromise = fetch("/api/health", {cache:"no-store"})
+    .then(function(r){
+      if(!r.ok) return false;
+      return r.json().then(function(d){ return !!(d && d.ok); }).catch(function(){ return false; });
+    })
+    .catch(function(){ return false; })
+    .then(function(ok){
+      HAS_API = ok;
+      API_CHECKED = true;
+      return ok;
+    });
+  return apiProbePromise;
+}
 
 var adminPin = "";
 var currentPage = (location.hash === "#products") ? "products" : "orders";
@@ -862,33 +887,47 @@ function unlockAdmin(){
     return;
   }
   $("pinErr").textContent = "";
-  if(!HAS_API){
-    if(pin !== ADMIN_PIN_FALLBACK){
-      $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
-      return;
-    }
-    enterAdmin(pin);
-    return;
-  }
-
   $("unlockBtn").disabled = true;
-  fetch("/api/auth/admin", {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({pin:pin})
-  })
-  .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
-  .then(function(res){
-    $("unlockBtn").disabled = false;
-    if(!res.ok){
-      $("pinErr").textContent = (res.data && res.data.error) || "Galat PIN!";
+
+  ensureApiProbe().then(function(hasApi){
+    if(!hasApi){
+      $("unlockBtn").disabled = false;
+      if(pin !== ADMIN_PIN_FALLBACK){
+        $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
+        return;
+      }
+      enterAdmin(pin);
       return;
     }
-    enterAdmin(pin);
-  })
-  .catch(function(){
-    $("unlockBtn").disabled = false;
-    $("pinErr").textContent = "Server se connect nahi ho paaya. Dubara try karein.";
+
+    return fetch("/api/auth/admin", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({pin:pin})
+    })
+    .then(function(r){
+      if(r.status === 404 || r.status === 405){
+        HAS_API = false;
+        $("unlockBtn").disabled = false;
+        if(pin === ADMIN_PIN_FALLBACK) enterAdmin(pin);
+        else $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
+        return;
+      }
+      return r.json().then(function(d){ return {ok:r.ok, data:d}; });
+    })
+    .then(function(res){
+      if(!res) return;
+      $("unlockBtn").disabled = false;
+      if(!res.ok){
+        $("pinErr").textContent = (res.data && res.data.error) || "Galat PIN!";
+        return;
+      }
+      enterAdmin(pin);
+    })
+    .catch(function(){
+      $("unlockBtn").disabled = false;
+      $("pinErr").textContent = "Server se connect nahi ho paaya. Dubara try karein.";
+    });
   });
 }
 
@@ -902,7 +941,11 @@ function enterAdmin(pin){
   initialLoadDone = false;
   knownOrderIds = {};
   switchAdminPage(location.hash === "#products" ? "products" : "orders");
-  pushTopNotification("success", "🔓 Admin Panel Unlocked", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
+  if(IS_WEB && !HAS_API){
+    pushTopNotification("info", "🔓 Admin Unlocked (Static Mode)", "Render abhi Static Site par chal raha hai — live cross-phone Neon DB orders ke liye Render par Web Service (npm start + DATABASE_URL) use karein.", false);
+  }else{
+    pushTopNotification("success", "🔓 Admin Panel Unlocked", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
+  }
   refreshData(false);
   startPolling();
 }
@@ -931,9 +974,12 @@ function apiFetch(url, opts){
 
 function loadLocalData(){
   try{
-    var sv = JSON.parse(localStorage.getItem("bh_food") || "[]");
-    if(Array.isArray(sv)) PRODUCTS = sv;
-  }catch(e){}
+    var sv = JSON.parse(localStorage.getItem("bh_food") || "null");
+    if(Array.isArray(sv) && sv.length) PRODUCTS = sv;
+    else PRODUCTS = DEFAULT_FOOD.map(function(f){ return Object.assign({}, f); });
+  }catch(e){
+    PRODUCTS = DEFAULT_FOOD.map(function(f){ return Object.assign({}, f); });
+  }
   try{
     var so = JSON.parse(localStorage.getItem("bh_orders") || "[]");
     if(Array.isArray(so)) ORDERS = so;
@@ -1603,7 +1649,7 @@ document.addEventListener("keydown", function(e){
 });
 
 // Register Admin PWA Service Worker
-if("serviceWorker" in navigator && HAS_API){
+if("serviceWorker" in navigator && IS_WEB){
   window.addEventListener("load", function(){
     navigator.serviceWorker.register("/admin-sw.js", {scope:"/"}).catch(function(){});
   });
@@ -1612,21 +1658,23 @@ if("serviceWorker" in navigator && HAS_API){
 // Restore admin session if still open in same tab
 (function init(){
   syncInstallButtons();
-  var saved = "";
-  try{ saved = sessionStorage.getItem(SESSION_KEY) || ""; }catch(e){}
-  if(saved && HAS_API){
-    fetch("/api/auth/admin", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({pin:saved})
-    })
-    .then(function(r){ return r.ok ? enterAdmin(saved) : lockAdmin(); })
-    .catch(function(){ lockAdmin(); });
-  }else if(saved && !HAS_API && saved === ADMIN_PIN_FALLBACK){
-    enterAdmin(saved);
-  }else{
-    $("adminPinInput").focus();
-  }
+  ensureApiProbe().then(function(hasApi){
+    var saved = "";
+    try{ saved = sessionStorage.getItem(SESSION_KEY) || ""; }catch(e){}
+    if(saved && hasApi){
+      fetch("/api/auth/admin", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({pin:saved})
+      })
+      .then(function(r){ return r.ok ? enterAdmin(saved) : lockAdmin(); })
+      .catch(function(){ lockAdmin(); });
+    }else if(saved && !hasApi && saved === ADMIN_PIN_FALLBACK){
+      enterAdmin(saved);
+    }else{
+      $("adminPinInput").focus();
+    }
+  });
 })();
 </script>
 </body>

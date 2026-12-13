@@ -774,7 +774,25 @@ var PHONE = "8302856814";
 var UPI_ID = "9145870437@fam";
 var UPI_PAYEE_NAME = "Atharva Nirwan";
 var QR_IMAGE = "upi-scanner.jpg";
-var HAS_API = location.protocol === "http:" || location.protocol === "https:";
+var API_CHECKED = !(location.protocol === "http:" || location.protocol === "https:");
+var HAS_API = false;
+var apiProbePromise = null;
+function ensureApiProbe(){
+  if(API_CHECKED) return Promise.resolve(HAS_API);
+  if(apiProbePromise) return apiProbePromise;
+  apiProbePromise = fetch("/api/health", {cache:"no-store"})
+    .then(function(r){
+      if(!r.ok) return false;
+      return r.json().then(function(d){ return !!(d && d.ok); }).catch(function(){ return false; });
+    })
+    .catch(function(){ return false; })
+    .then(function(ok){
+      HAS_API = ok;
+      API_CHECKED = true;
+      return ok;
+    });
+  return apiProbePromise;
+}
 // ======================
 
 var DEFAULT_FOOD = [
@@ -820,24 +838,29 @@ function loadLocalFallback(){
 }
 
 function loadProductsFromServer(){
-  if(!HAS_API){
-    loadLocalFallback();
-    renderUserStore();
-    return Promise.resolve();
-  }
-  return fetch("/api/products", {cache:"no-store"})
-    .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
-    .then(function(res){
-      if(res.ok && res.data && Array.isArray(res.data.products)){
-        FOOD = res.data.products;
-        saveLocalFood();
-      }
-      renderUserStore();
-    })
-    .catch(function(){
+  return ensureApiProbe().then(function(hasApi){
+    if(!hasApi){
       loadLocalFallback();
       renderUserStore();
-    });
+      return;
+    }
+    return fetch("/api/products", {cache:"no-store"})
+      .then(function(r){
+        if(!r.ok) throw new Error("http " + r.status);
+        return r.json().then(function(d){ return {ok:r.ok, data:d}; });
+      })
+      .then(function(res){
+        if(res.ok && res.data && Array.isArray(res.data.products)){
+          FOOD = res.data.products;
+          saveLocalFood();
+        }
+        renderUserStore();
+      })
+      .catch(function(){
+        loadLocalFallback();
+        renderUserStore();
+      });
+  });
 }
 
 function renderUserStore(){
@@ -1193,14 +1216,14 @@ window.addEventListener("storage", function(e){
   }
 });
 
-if(HAS_API){
-  setInterval(function(){
-    if(document.visibilityState==="visible") loadProductsFromServer();
-  }, 5000);
-}
-
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("ov").className==="show")closeIt();});
-loadProductsFromServer();
+loadProductsFromServer().then(function(){
+  if(HAS_API){
+    setInterval(function(){
+      if(document.visibilityState==="visible") loadProductsFromServer();
+    }, 5000);
+  }
+});
 </script>
 </body>
 </html>
