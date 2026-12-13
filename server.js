@@ -2,6 +2,7 @@ require("dotenv").config();
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { WebSocketServer } = require("ws");
 const { neon } = require("@neondatabase/serverless");
 
 const PORT = Number(process.env.PORT || 8000);
@@ -158,7 +159,7 @@ function cleanPhone(v) {
 
 function isAdminReq(req) {
   const pin = String(req.headers["x-admin-pin"] || req.headers["x-master-pin"] || "").trim();
-  return pin === ADMIN_PIN || pin === MASTER_PIN;
+  return pin === ADMIN_PIN;
 }
 function isSellerOrAdminReq(req) {
   if (isAdminReq(req)) return true;
@@ -203,6 +204,44 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+let wss = null;
+
+function wsSend(client, data) {
+  if (client && client.readyState === 1) {
+    try { client.send(JSON.stringify(data)); } catch {}
+  }
+}
+
+function broadcastAdmins(payload) {
+  if (!wss) return;
+  for (const client of wss.clients) {
+    if (client.isAdmin) wsSend(client, payload);
+  }
+}
+
+function broadcastAll(payload) {
+  if (!wss) return;
+  for (const client of wss.clients) {
+    wsSend(client, payload);
+  }
+}
+
+function notifyOrderVerified(order) {
+  if (!wss || !order) return;
+  broadcastAdmins({ type: "order_verified", order });
+  for (const client of wss.clients) {
+    if (client.orderId && client.orderId === order.id) {
+      wsSend(client, {
+        type: "order_verified",
+        orderId: order.id,
+        status: order.status,
+        completedAt: order.completedAt
+      });
+    }
+  }
+  broadcastAll({ type: "products_updated", action: "stock_deducted" });
+}
+
 async function handleApi(req, res, urlObj) {
   const p = urlObj.pathname;
   const m = req.method;
@@ -235,7 +274,9 @@ async function handleApi(req, res, urlObj) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
         [id, name, price, qty, b.e || "🍿", String(b.img || ""), sellerPhone, sellerName, Date.now()]
       );
-      return sendJson(res, 201, { product: mapProduct(rows[0]) });
+      const product = mapProduct(rows[0]);
+      broadcastAll({ type: "products_updated", action: "created", product });
+      return sendJson(res, 201, { product });
     }
 
     const prodMatch = p.match(/^\/api\/products\/([^/]+)$/);
@@ -260,10 +301,13 @@ async function handleApi(req, res, urlObj) {
           `UPDATE products SET name=$1, price=$2, qty=$3, img=$4 WHERE id=$5 RETURNING *`,
           [nextName, nextPrice, nextQty, nextImg, id]
         );
-        return sendJson(res, 200, { product: mapProduct(u[0]) });
+        const product = mapProduct(u[0]);
+        broadcastAll({ type: "products_updated", action: "updated", product });
+        return sendJson(res, 200, { product });
       }
       if (m === "DELETE") {
         await sql.query("DELETE FROM products WHERE id = $1", [id]);
+        broadcastAll({ type: "products_updated", action: "deleted", productId: id });
         return sendJson(res, 200, { ok: true });
       }
     }
@@ -271,7 +315,7 @@ async function handleApi(req, res, urlObj) {
     if (m === "POST" && p === "/api/auth/admin") {
       const b = await readBody(req);
       const pin = String(b.pin || "").trim();
-      if (pin !== ADMIN_PIN && pin !== MASTER_PIN) {
+      if (pin !== ADMIN_PIN) {
         return sendJson(res, 401, { error: "Galat PIN! Sahi 4-digit Admin PIN daalo." });
       }
       return sendJson(res, 200, { ok: true, role: "admin" });
@@ -370,12 +414,14 @@ async function handleApi(req, res, urlObj) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9::jsonb, $10) RETURNING *`,
         [id, customerName, customerPhone, hostel, room, method, total, otp2, JSON.stringify(orderItems), now]
       );
+      broadcastAdmins({ type: "order_created", order: mapOrder(insertedRows[0], false) });
       return sendJson(res, 201, { order: mapOrder(insertedRows[0], true) });
     }
 
     if (m === "DELETE" && p === "/api/orders") {
       if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
       await sql.query("DELETE FROM orders");
+      broadcastAdmins({ type: "orders_cleared" });
       return sendJson(res, 200, { ok: true });
     }
 
@@ -463,7 +509,9 @@ async function handleApi(req, res, urlObj) {
         if (!updRows || !updRows.length) {
           return sendJson(res, 400, { error: "Order verify nahi ho saka. Dubara try karein." });
         }
-        return sendJson(res, 200, { order: mapOrder(updRows[0], false) });
+        const verifiedOrder = mapOrder(updRows[0], false);
+        notifyOrderVerified(verifiedOrder);
+        return sendJson(res, 200, { order: verifiedOrder });
       } catch (txErr) {
         return sendJson(res, 400, { error: "Stock kam hai ya order verify nahi ho saka." });
       }
@@ -474,6 +522,7 @@ async function handleApi(req, res, urlObj) {
       if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
       const id = decodeURIComponent(orderIdMatch[1]);
       await sql.query("DELETE FROM orders WHERE id = $1", [id]);
+      broadcastAdmins({ type: "order_deleted", orderId: id });
       return sendJson(res, 200, { ok: true });
     }
 
@@ -517,6 +566,49 @@ initDb()
       }
       return serveStatic(req, res, urlObj.pathname);
     });
+
+    wss = new WebSocketServer({ server, path: "/ws" });
+    wss.on("connection", (ws) => {
+      ws.isAlive = true;
+      ws.isAdmin = false;
+      ws.orderId = "";
+
+      ws.on("pong", () => { ws.isAlive = true; });
+      ws.on("message", (raw) => {
+        let msg = null;
+        try { msg = JSON.parse(String(raw || "")); } catch { return; }
+        if (!msg || typeof msg !== "object") return;
+
+        if (msg.type === "auth" && msg.role === "admin") {
+          const pin = String(msg.pin || "").trim();
+          if (pin === ADMIN_PIN) {
+            ws.isAdmin = true;
+            wsSend(ws, { type: "auth_ok", role: "admin" });
+          } else {
+            ws.isAdmin = false;
+            wsSend(ws, { type: "auth_error", error: "Invalid PIN" });
+          }
+        } else if (msg.type === "subscribe") {
+          ws.orderId = String(msg.orderId || "").trim();
+        } else if (msg.type === "ping") {
+          wsSend(ws, { type: "pong" });
+        }
+      });
+    });
+
+    const wsHeartbeat = setInterval(() => {
+      if (!wss) return;
+      for (const client of wss.clients) {
+        if (client.isAlive === false) {
+          client.terminate();
+          continue;
+        }
+        client.isAlive = false;
+        try { client.ping(); } catch {}
+      }
+    }, 25000);
+    wss.on("close", () => clearInterval(wsHeartbeat));
+
     server.listen(PORT, "0.0.0.0", () => {
       console.log(`HOSTEL CRAVING server running at http://localhost:${PORT}`);
     });

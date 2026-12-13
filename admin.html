@@ -687,6 +687,11 @@ var ORDERS = [];
 var knownOrderIds = {};
 var initialLoadDone = false;
 var pollTimer = null;
+var adminWs = null;
+var wsState = "offline";
+var wsReconnectTimer = null;
+var wsPingTimer = null;
+var wsRetryMs = 1500;
 var actionAlert = null; // { type: "success"|"info"|"error", title, sub, timer }
 var notifHistory = [];  // recent top notifications
 
@@ -871,7 +876,15 @@ function renderTopBar(){
     return;
   }
   var notifOn = ("Notification" in window && Notification.permission === "granted");
+  var wsBadge = HAS_API
+    ? (wsState === "live"
+        ? '<span class="pill earn" style="padding:5px 10px">🟢 Live WS</span>'
+        : wsState === "connecting"
+          ? '<span class="pill warn" style="padding:5px 10px">🟡 Connecting...</span>'
+          : '<span class="pill" style="padding:5px 10px">⚪ Reconnecting</span>')
+    : '';
   el.innerHTML =
+    wsBadge+
     installBtn+
     '<button class="alt mini-btn" onclick="enableBrowserAlerts()">'+(notifOn ? '🔔 Alerts On' : '🔔 Enable Alerts')+'</button>'+
     '<button class="'+(currentPage==="orders"?'':'alt ')+'mini-btn" onclick="switchAdminPage(\'orders\')">🛎️ Orders</button>'+
@@ -947,11 +960,13 @@ function enterAdmin(pin){
     pushTopNotification("success", "🔓 Admin Panel Unlocked", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
   }
   refreshData(false);
+  connectAdminWs();
   startPolling();
 }
 
 function lockAdmin(){
   adminPin = "";
+  disconnectAdminWs();
   stopPolling();
   try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
   $("dashView").classList.add("hidden");
@@ -1034,12 +1049,114 @@ function detectNewOrders(){
   }
 }
 
+function connectAdminWs(){
+  if(!adminPin || !HAS_API || !("WebSocket" in window)) return;
+  if(wsReconnectTimer){ clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if(adminWs && (adminWs.readyState === 0 || adminWs.readyState === 1)) return;
+
+  var proto = location.protocol === "https:" ? "wss://" : "ws://";
+  var wsUrl = proto + location.host + "/ws";
+  wsState = "connecting";
+  renderTopBar();
+
+  try{
+    var ws = new WebSocket(wsUrl);
+    adminWs = ws;
+
+    ws.onopen = function(){
+      wsRetryMs = 1500;
+      try{ ws.send(JSON.stringify({type:"auth", role:"admin", pin:adminPin})); }catch(e){}
+      if(wsPingTimer) clearInterval(wsPingTimer);
+      wsPingTimer = setInterval(function(){
+        if(adminWs && adminWs.readyState === 1){
+          try{ adminWs.send(JSON.stringify({type:"ping"})); }catch(e){}
+        }
+      }, 20000);
+    };
+
+    ws.onmessage = function(ev){
+      var msg = null;
+      try{ msg = JSON.parse(ev.data); }catch(e){ return; }
+      if(!msg || !msg.type) return;
+
+      if(msg.type === "auth_ok"){
+        wsState = "live";
+        renderTopBar();
+        refreshData(false);
+      }else if(msg.type === "auth_error"){
+        lockAdmin();
+      }else if(msg.type === "order_created" && msg.order){
+        var ord = msg.order;
+        var isNew = !knownOrderIds[ord.id];
+        knownOrderIds[ord.id] = true;
+        ORDERS = [ord].concat(ORDERS.filter(function(o){ return o.id !== ord.id; }));
+        saveLocalData();
+        renderDashboard();
+        if(isNew && ord.status !== "completed") fireOrderPopup(ord);
+      }else if(msg.type === "order_verified" && msg.order){
+        var vOrd = msg.order;
+        knownOrderIds[vOrd.id] = true;
+        ORDERS = ORDERS.map(function(o){ return o.id === vOrd.id ? vOrd : o; });
+        saveLocalData();
+        refreshData(false);
+      }else if(msg.type === "order_deleted" && msg.orderId){
+        ORDERS = ORDERS.filter(function(o){ return o.id !== msg.orderId; });
+        saveLocalData();
+        renderDashboard();
+      }else if(msg.type === "orders_cleared"){
+        ORDERS = [];
+        saveLocalData();
+        renderDashboard();
+      }else if(msg.type === "products_updated"){
+        refreshData(false);
+      }
+    };
+
+    ws.onclose = function(){
+      if(wsPingTimer){ clearInterval(wsPingTimer); wsPingTimer = null; }
+      if(adminWs === ws) adminWs = null;
+      wsState = "offline";
+      renderTopBar();
+      if(adminPin && HAS_API){
+        var wait = wsRetryMs;
+        wsRetryMs = Math.min(8000, Math.round(wsRetryMs * 1.5));
+        wsReconnectTimer = setTimeout(connectAdminWs, wait);
+      }
+    };
+
+    ws.onerror = function(){
+      try{ ws.close(); }catch(e){}
+    };
+  }catch(e){
+    wsState = "offline";
+    renderTopBar();
+  }
+}
+
+function disconnectAdminWs(){
+  if(wsReconnectTimer){ clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if(wsPingTimer){ clearInterval(wsPingTimer); wsPingTimer = null; }
+  if(adminWs){
+    adminWs.onopen = adminWs.onmessage = adminWs.onclose = adminWs.onerror = null;
+    try{ adminWs.close(); }catch(e){}
+    adminWs = null;
+  }
+  wsState = "offline";
+}
+
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible" && adminPin && HAS_API){
+    if(!adminWs || adminWs.readyState !== 1) connectAdminWs();
+    refreshData(false);
+  }
+});
+
 function startPolling(){
   stopPolling();
   if(!HAS_API) return;
   pollTimer = setInterval(function(){
-    if(adminPin && document.visibilityState === "visible") refreshData(false);
-  }, 4000);
+    if(adminPin && document.visibilityState === "visible" && wsState !== "live") refreshData(false);
+  }, 15000);
 }
 function stopPolling(){
   if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }

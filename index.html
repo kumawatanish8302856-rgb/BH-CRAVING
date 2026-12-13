@@ -1126,7 +1126,55 @@ function showOrderSuccessModal(ord, itemsText){
 
   show(modalHead("Order Placed!")+stepsHTML(3,["1. Details","2. Payment","3. 2-Digit Code"])+top+otpSection+bottom);
   if(m==="Online") makeQR(amt);
+  subscribeActiveOrderWs();
   startOrderStatusPolling();
+}
+
+var storeWs = null;
+var storeWsPing = null;
+var storeWsReconnect = null;
+function subscribeActiveOrderWs(){
+  if(storeWs && storeWs.readyState === 1 && activeOrderId){
+    try{ storeWs.send(JSON.stringify({type:"subscribe", orderId:activeOrderId})); }catch(e){}
+  }
+}
+function connectStoreWs(){
+  if(!HAS_API || !("WebSocket" in window)) return;
+  if(storeWsReconnect){ clearTimeout(storeWsReconnect); storeWsReconnect = null; }
+  if(storeWs && (storeWs.readyState === 0 || storeWs.readyState === 1)) return;
+  var proto = location.protocol === "https:" ? "wss://" : "ws://";
+  try{
+    var ws = new WebSocket(proto + location.host + "/ws");
+    storeWs = ws;
+    ws.onopen = function(){
+      subscribeActiveOrderWs();
+      if(storeWsPing) clearInterval(storeWsPing);
+      storeWsPing = setInterval(function(){
+        if(storeWs && storeWs.readyState === 1){
+          try{ storeWs.send(JSON.stringify({type:"ping"})); }catch(e){}
+        }
+      }, 20000);
+    };
+    ws.onmessage = function(ev){
+      var msg = null;
+      try{ msg = JSON.parse(ev.data); }catch(e){ return; }
+      if(!msg || !msg.type) return;
+      if(msg.type === "products_updated"){
+        loadProductsFromServer();
+      }else if(msg.type === "order_verified" && msg.orderId && msg.orderId === activeOrderId && msg.status === "completed"){
+        var el = $("liveOrderStatus");
+        if(el) el.innerHTML = '<span class="status-pill done">🎉 Order Successful! Delivery Verified</span>';
+        stopOrderStatusPolling();
+        loadProductsFromServer();
+      }
+    };
+    ws.onclose = function(){
+      if(storeWsPing){ clearInterval(storeWsPing); storeWsPing = null; }
+      if(storeWs === ws) storeWs = null;
+      if(HAS_API) storeWsReconnect = setTimeout(connectStoreWs, 4000);
+    };
+    ws.onerror = function(){ try{ ws.close(); }catch(e){} };
+  }catch(e){}
 }
 
 function startOrderStatusPolling(){
@@ -1219,9 +1267,10 @@ window.addEventListener("storage", function(e){
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("ov").className==="show")closeIt();});
 loadProductsFromServer().then(function(){
   if(HAS_API){
+    connectStoreWs();
     setInterval(function(){
-      if(document.visibilityState==="visible") loadProductsFromServer();
-    }, 5000);
+      if(document.visibilityState==="visible" && (!storeWs || storeWs.readyState!==1)) loadProductsFromServer();
+    }, 15000);
   }
 });
 </script>
