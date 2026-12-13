@@ -505,26 +505,8 @@ textarea{
 </nav>
 
 <main>
-  <!-- PIN LOCK SCREEN -->
-  <section id="lockView" class="lock-wrap">
-    <div class="lock-card">
-      <div class="lock-icon">🔐</div>
-      <h1>Admin Access Only</h1>
-      <p>Order notifications, 2-digit order verification aur products manage karne ke liye Admin PIN daalo.</p>
-      <label for="adminPinInput" style="text-align:center">Enter 4-Digit Admin PIN</label>
-      <input id="adminPinInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter')unlockAdmin()">
-      <div id="pinErr" class="err"></div>
-      <div class="row">
-        <button id="unlockBtn" onclick="unlockAdmin()">Unlock Admin Panel →</button>
-      </div>
-      <div id="lockInstallWrap" class="row hidden" style="margin-top:10px">
-        <button type="button" class="alt" onclick="installAdminApp()">📲 Install Admin App on Phone</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ADMIN DASHBOARD -->
-  <section id="dashView" class="hidden">
+  <!-- ADMIN DASHBOARD (Direct Open - No PIN Lock) -->
+  <section id="dashView">
     <!-- 2-PAGE SWITCHER: ORDERS PAGE & PRODUCTS PAGE -->
     <div class="page-tabs" role="tablist" aria-label="Admin Pages">
       <button type="button" role="tab" id="tabOrders" class="page-tab active" aria-selected="true" onclick="switchAdminPage('orders')">
@@ -1028,92 +1010,57 @@ function renderTopBar(){
     wsBadge+
     installBtn+
     '<button class="alt mini-btn" onclick="enableBrowserAlerts()">'+(notifOn ? (pushSubscribed ? '🔔 Push On' : '🔔 Alerts On') : '🔔 Enable Alerts')+'</button>'+
-    '<button class="alt mini-btn" onclick="testBackgroundAlert()">🔊 Test Ring</button>'+
+    '<button class="alt mini-btn" onclick="testBackgroundAlert(0)">🔊 Test Ring</button>'+
+    (notifOn ? '<button class="alt mini-btn" onclick="testBackgroundAlert(5000)">⏱️ 5s Closed Test</button>' : '')+
     '<button class="'+(currentPage==="orders"?'':'alt ')+'mini-btn" onclick="switchAdminPage(\'orders\')">🛎️ Orders</button>'+
     '<button class="'+(currentPage==="products"?'':'alt ')+'mini-btn" onclick="switchAdminPage(\'products\')">📦 Products</button>'+
-    '<a class="btn-link alt mini-btn" href="'+escapeHTML(getStorefrontHref())+'" target="_blank" rel="noopener">👀 Main Page</a>'+
-    '<button class="danger mini-btn" onclick="lockAdmin()">🔒 Lock</button>';
+    '<a class="btn-link alt mini-btn" href="'+escapeHTML(getStorefrontHref())+'" target="_blank" rel="noopener">👀 Main Page</a>';
 }
 
-function testBackgroundAlert(){
+function testBackgroundAlert(delayMs){
   playAlertChime();
-  if(HAS_API && pushSubscribed){
-    apiFetch("/api/push/test", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})
-      .then(function(res){
-        if(res.ok) pushTopNotification("info", "🔊 Test Ring + Push Sent!", "Sound + background push notification bhej diya gaya.", false);
-      }).catch(function(){});
-  }else{
+  if(!HAS_API){
     showBgNotification("🔔 HOSTEL CRAVING Test Alert", "Sound + notification active hai!", "hc-test-alert");
-    pushTopNotification("info", "🔊 Test Ring Played", "Background push ke liye 'Enable Alerts' par notification permission allow karein.", false);
-  }
-}
-
-function unlockAdmin(){
-  unlockAudio();
-  var pin = $("adminPinInput").value.trim();
-  if(!pin){
-    $("pinErr").textContent = "Please enter the Admin PIN.";
+    pushTopNotification("info", "🔊 Test Ring Played", "Local mode me test notification dikha diya gaya.", false);
     return;
   }
-  $("pinErr").textContent = "";
-  $("unlockBtn").disabled = true;
-
-  ensureApiProbe().then(function(hasApi){
-    if(!hasApi){
-      $("unlockBtn").disabled = false;
-      if(pin !== ADMIN_PIN_FALLBACK){
-        $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
-        return;
-      }
-      enterAdmin(pin);
+  if(!("Notification" in window) || Notification.permission !== "granted"){
+    enableBrowserAlerts();
+    return;
+  }
+  subscribeAdminPush().then(function(ok){
+    renderTopBar();
+    if(!ok){
+      pushTopNotification("error", "Push Subscribe Failed", "Notification permission check karke 'Enable Alerts' dubara dabao.", false);
       return;
     }
-
-    return fetch("/api/auth/admin", {
+    apiFetch("/api/push/test", {
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({pin:pin})
-    })
-    .then(function(r){
-      if(r.status === 404 || r.status === 405){
-        HAS_API = false;
-        $("unlockBtn").disabled = false;
-        if(pin === ADMIN_PIN_FALLBACK) enterAdmin(pin);
-        else $("pinErr").textContent = "Galat PIN! Sahi 4-digit Admin PIN daalo.";
-        return;
+      body:JSON.stringify({delayMs:delayMs || 0})
+    }).then(function(res){
+      if(!res.ok || !res.data) return;
+      if(delayMs){
+        pushTopNotification("success", "⏱️ 5-Second Test Scheduled! (" + (res.data.count || 0) + " device)", "Ab turant app ko CLOSE ya minimize kar do — 5 second me lock-screen / notification aayega!", false);
+      }else if(res.data.sent > 0){
+        pushTopNotification("success", "🔊 Push Sent to " + res.data.sent + " device(s)!", "App band hone par bhi aise hi notification aayega.", false);
+      }else{
+        pushTopNotification("info", "0 Subscribed Devices", "Kripya 'Enable Alerts' dabakar notification allow karein.", false);
       }
-      return r.json().then(function(d){ return {ok:r.ok, data:d}; });
-    })
-    .then(function(res){
-      if(!res) return;
-      $("unlockBtn").disabled = false;
-      if(!res.ok){
-        $("pinErr").textContent = (res.data && res.data.error) || "Galat PIN!";
-        return;
-      }
-      enterAdmin(pin);
-    })
-    .catch(function(){
-      $("unlockBtn").disabled = false;
-      $("pinErr").textContent = "Server se connect nahi ho paaya. Dubara try karein.";
-    });
+    }).catch(function(){});
   });
 }
 
-function enterAdmin(pin){
-  adminPin = pin;
-  try{ sessionStorage.setItem(SESSION_KEY, pin); }catch(e){}
-  $("adminPinInput").value = "";
-  $("pinErr").textContent = "";
-  $("lockView").classList.add("hidden");
+function enterAdmin(){
+  adminPin = ADMIN_PIN_FALLBACK;
   $("dashView").classList.remove("hidden");
   initialLoadDone = false;
   knownOrderIds = {};
   switchAdminPage(location.hash === "#products" ? "products" : "orders");
   if(IS_WEB && !HAS_API){
-    pushTopNotification("info", "🔓 Admin Unlocked (Static Mode)", "Render abhi Static Site par chal raha hai — live cross-phone Neon DB orders ke liye Render par Web Service (npm start + DATABASE_URL) use karein.", false);
+    pushTopNotification("info", "Admin Ready (Static Mode)", "Render abhi Static Site par chal raha hai — live cross-phone Neon DB orders ke liye Render par Web Service (npm start + DATABASE_URL) use karein.", false);
   }else{
-    pushTopNotification("success", "🔓 Admin Panel Unlocked", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
+    pushTopNotification("success", "Admin Panel Ready", "Orders Page me live notifications aur Products Page me product upload ready hai.", false);
   }
   refreshData(false);
   connectAdminWs();
@@ -1122,25 +1069,10 @@ function enterAdmin(pin){
   }
 }
 
-function lockAdmin(){
-  adminPin = "";
-  disconnectAdminWs();
-  document.title = BASE_TITLE;
-  try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
-  $("dashView").classList.add("hidden");
-  $("lockView").classList.remove("hidden");
-  renderTopBar();
-  setTimeout(function(){ $("adminPinInput").focus(); }, 50);
-}
-
 function apiFetch(url, opts){
   opts = opts || {};
   opts.headers = Object.assign({"x-admin-pin": adminPin}, opts.headers || {});
   return fetch(url, opts).then(function(r){
-    if(r.status === 401 || r.status === 403){
-      lockAdmin();
-      throw new Error("Admin session locked. Dubara PIN daalo.");
-    }
     return r.json().then(function(d){ return {ok:r.ok, status:r.status, data:d}; });
   });
 }
@@ -1243,7 +1175,8 @@ function connectAdminWs(){
         renderTopBar();
         if(wasDisconnected && initialLoadDone) refreshData(false);
       }else if(msg.type === "auth_error"){
-        lockAdmin();
+        wsState = "offline";
+        renderTopBar();
       }else if(msg.type === "order_created" && msg.order){
         var ord = msg.order;
         var isNew = !knownOrderIds[ord.id];
@@ -1942,25 +1875,11 @@ if("serviceWorker" in navigator && IS_WEB){
   });
 }
 
-// Restore admin session if still open in same tab
+// Open Admin Panel directly without PIN
 (function init(){
   syncInstallButtons();
-  ensureApiProbe().then(function(hasApi){
-    var saved = "";
-    try{ saved = sessionStorage.getItem(SESSION_KEY) || ""; }catch(e){}
-    if(saved && hasApi){
-      fetch("/api/auth/admin", {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({pin:saved})
-      })
-      .then(function(r){ return r.ok ? enterAdmin(saved) : lockAdmin(); })
-      .catch(function(){ lockAdmin(); });
-    }else if(saved && !hasApi && saved === ADMIN_PIN_FALLBACK){
-      enterAdmin(saved);
-    }else{
-      $("adminPinInput").focus();
-    }
+  ensureApiProbe().then(function(){
+    enterAdmin();
   });
 })();
 </script>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "hc-admin-v3";
+const CACHE_NAME = "hc-admin-v4";
 const SHELL_URLS = [
   "/admin",
   "/admin.html",
@@ -61,9 +61,11 @@ self.addEventListener("push", (event) => {
         icon: "/admin-icon-192.png",
         badge: "/admin-icon-192.png",
         tag,
+        silent: false,
         renotify: true,
         requireInteraction: true,
         vibrate: [300, 120, 300, 120, 400],
+        actions: [{ action: "open", title: "🛎️ View Order" }],
         data: { url: targetUrl, orderId: payload.orderId || "" }
       }),
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
