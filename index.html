@@ -630,25 +630,45 @@ input:focus{border-color:var(--blue);background:#fff;outline:none;box-shadow:0 0
   margin-bottom:12px;
 }
 .qr{
-  width:200px;
-  height:200px;
+  width:216px;
+  height:216px;
   margin:10px auto;
   background:#fff;
-  border:1px solid #dbeafe;
-  border-radius:14px;
+  border:1.5px solid #bfdbfe;
+  border-radius:16px;
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:10px;
+  padding:14px;
   color:var(--muted);
   font-size:13px;
+  box-shadow:0 6px 18px rgba(37,99,235,.08);
 }
 .qr.has-img{
   width:min(100%,260px);
   height:auto;
   padding:6px;
 }
-.qr img{max-width:100%;max-height:100%;border-radius:10px;display:block}
+.qr img,.qr canvas{max-width:100%;height:auto;display:block;margin:0 auto}
+.upi-amt-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin:4px auto 8px;
+  padding:4px 11px;
+  border-radius:999px;
+  background:var(--green-soft);
+  color:var(--green-dark);
+  font-size:12px;
+  font-weight:750;
+}
+.upi-copy-btn{
+  padding:2px 8px;
+  font-size:11.5px;
+  border-radius:8px;
+  margin-left:6px;
+  vertical-align:middle;
+}
 .note{
   background:#eff6ff;
   border:1px solid #dbeafe;
@@ -766,14 +786,14 @@ a.upi-app:hover{background:#dbeafe}
   <div class="box" id="box" role="dialog" aria-modal="true" aria-label="Dialog"></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script>
 // ====== SETTINGS ======
 var BRAND_NAME = "HOSTEL CRAVING";
 var PHONE = "8302856814";
 var UPI_ID = "9145870437@fam";
 var UPI_PAYEE_NAME = "Atharva Nirwan";
-var QR_IMAGE = "upi-scanner.jpg";
+var QR_IMAGE = "";
 var API_CHECKED = !(location.protocol === "http:" || location.protocol === "https:");
 var HAS_API = false;
 var apiProbePromise = null;
@@ -1098,7 +1118,15 @@ function showOrderSuccessModal(ord, itemsText){
   var otp2 = ord.otp2;
 
   var top = m==="Online"
-    ? '<div class="qr-wrap"><div style="font-weight:750;font-size:15px">Scan &amp; Pay ₹'+amt+'</div><div style="font-size:12.5px;color:var(--muted);margin-top:3px">'+escapeHTML(UPI_PAYEE_NAME)+' · <b>'+escapeHTML(UPI_ID)+'</b></div><div class="qr" id="qr">Loading QR...</div><a class="upi-app" href="'+makeUPILinkAmount(amt)+'">Open UPI App (₹'+amt+')</a></div>'
+    ? '<div class="qr-wrap">'+
+        '<div style="font-weight:800;font-size:16px">Scan &amp; Pay ₹'+amt+'</div>'+
+        '<div style="font-size:12.5px;color:var(--muted);margin-top:4px">'+escapeHTML(UPI_PAYEE_NAME)+' · <b>'+escapeHTML(UPI_ID)+'</b>'+
+          '<button type="button" class="alt upi-copy-btn" onclick="copyUpiId(this)">📋 Copy UPI</button>'+
+        '</div>'+
+        '<div class="qr" id="qr">Loading QR...</div>'+
+        '<div class="upi-amt-pill">⚡ Scan karte hi ₹'+amt+' automatic aa jayega</div>'+
+        '<a class="upi-app" href="'+makeUPILinkAmount(amt, ord.id)+'">Open UPI App (₹'+amt+')</a>'+
+      '</div>'
     : '<div class="note"><b>Cash on Delivery</b><br>Order aane par <b>₹'+amt+'</b> cash dena hoga.</div>';
 
   var otpSection =
@@ -1125,9 +1153,9 @@ function showOrderSuccessModal(ord, itemsText){
     '<div class="row"><button onclick="newOrder()">Done / New Order</button></div>';
 
   show(modalHead("Order Placed!")+stepsHTML(3,["1. Details","2. Payment","3. 2-Digit Code"])+top+otpSection+bottom);
-  if(m==="Online") makeQR(amt);
+  if(m==="Online") makeQR(amt, ord.id);
   subscribeActiveOrderWs();
-  startOrderStatusPolling();
+  if(!storeWs || storeWs.readyState !== 1) startOrderStatusPolling();
 }
 
 var storeWs = null;
@@ -1138,6 +1166,19 @@ function subscribeActiveOrderWs(){
     try{ storeWs.send(JSON.stringify({type:"subscribe", orderId:activeOrderId})); }catch(e){}
   }
 }
+function checkActiveOrderStatusOnce(){
+  if(!HAS_API || !activeOrderId || $("ov").className!=="show") return;
+  fetch("/api/orders/"+encodeURIComponent(activeOrderId)+"/status", {cache:"no-store"})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      if(d && d.status==="completed"){
+        var el = $("liveOrderStatus");
+        if(el) el.innerHTML = '<span class="status-pill done">🎉 Order Successful! Delivery Verified</span>';
+        stopOrderStatusPolling();
+        loadProductsFromServer();
+      }
+    }).catch(function(){});
+}
 function connectStoreWs(){
   if(!HAS_API || !("WebSocket" in window)) return;
   if(storeWsReconnect){ clearTimeout(storeWsReconnect); storeWsReconnect = null; }
@@ -1147,7 +1188,9 @@ function connectStoreWs(){
     var ws = new WebSocket(proto + location.host + "/ws");
     storeWs = ws;
     ws.onopen = function(){
+      stopOrderStatusPolling();
       subscribeActiveOrderWs();
+      checkActiveOrderStatusOnce();
       if(storeWsPing) clearInterval(storeWsPing);
       storeWsPing = setInterval(function(){
         if(storeWs && storeWs.readyState === 1){
@@ -1171,7 +1214,10 @@ function connectStoreWs(){
     ws.onclose = function(){
       if(storeWsPing){ clearInterval(storeWsPing); storeWsPing = null; }
       if(storeWs === ws) storeWs = null;
-      if(HAS_API) storeWsReconnect = setTimeout(connectStoreWs, 4000);
+      if(HAS_API){
+        if(activeOrderId && $("ov").className==="show") startOrderStatusPolling();
+        storeWsReconnect = setTimeout(connectStoreWs, 4000);
+      }
     };
     ws.onerror = function(){ try{ ws.close(); }catch(e){} };
   }catch(e){}
@@ -1182,18 +1228,9 @@ function startOrderStatusPolling(){
   if(!HAS_API || !activeOrderId) return;
   orderPollTimer = setInterval(function(){
     if(!activeOrderId || $("ov").className!=="show"){ stopOrderStatusPolling(); return; }
-    fetch("/api/orders/"+encodeURIComponent(activeOrderId)+"/status", {cache:"no-store"})
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if(d && d.status==="completed"){
-          var el = $("liveOrderStatus");
-          if(el) el.innerHTML = '<span class="status-pill done">🎉 Order Successful! Delivery Verified</span>';
-          stopOrderStatusPolling();
-          loadProductsFromServer();
-        }
-      })
-      .catch(function(){});
-  }, 3000);
+    if(storeWs && storeWs.readyState === 1){ stopOrderStatusPolling(); return; }
+    checkActiveOrderStatusOnce();
+  }, 5000);
 }
 function stopOrderStatusPolling(){
   if(orderPollTimer){ clearInterval(orderPollTimer); orderPollTimer = null; }
@@ -1209,35 +1246,52 @@ function updateLiveOrderModalFromLocal(){
   }
 }
 
-function makeQR(amt){
+function makeUPIUri(amt, orderId){
+  var payAmt = Number(amt || total() || 0);
+  var amtStr = payAmt > 0 ? payAmt.toFixed(2) : "0.00";
+  var pa = encodeURIComponent(String(UPI_ID || "").trim()).replace(/%40/g, "@");
+  var pn = encodeURIComponent(UPI_PAYEE_NAME || BRAND_NAME);
+  var tn = encodeURIComponent(orderId ? (BRAND_NAME + " " + orderId) : (BRAND_NAME + " order"));
+  return "upi://pay?pa=" + pa + "&pn=" + pn + "&am=" + encodeURIComponent(amtStr) + "&cu=INR&tn=" + tn;
+}
+function makeQR(amt, orderId){
   var q=$("qr");
   var payAmt = amt || total();
+  if(UPI_ID && window.QRCode){
+    q.className="qr";
+    q.innerHTML="";
+    new QRCode(q,{
+      text:makeUPIUri(payAmt, orderId),
+      width:188,
+      height:188,
+      colorDark:"#0f172a",
+      colorLight:"#ffffff",
+      correctLevel:QRCode.CorrectLevel.M
+    });
+    return;
+  }
   if(QR_IMAGE){
     q.className="qr has-img";
     q.innerHTML='<img src="'+escapeHTML(QR_IMAGE)+'" alt="UPI QR - '+escapeHTML(UPI_ID)+'">';
     return;
   }
-  if(UPI_ID && window.QRCode){
-    q.className="qr";
-    q.innerHTML="";
-    new QRCode(q,{text:"upi://pay?pa="+encodeURIComponent(UPI_ID)+"&pn="+encodeURIComponent(UPI_PAYEE_NAME || BRAND_NAME)+"&am="+payAmt+"&cu=INR",width:176,height:176});
-  }else q.textContent="QR is unavailable. Please contact the shop.";
+  q.textContent="QR is unavailable. Please pay to "+UPI_ID;
+}
+function copyUpiId(b){
+  if(!navigator.clipboard){b.textContent=UPI_ID;return;}
+  navigator.clipboard.writeText(UPI_ID).then(function(){b.textContent="✅ Copied";},function(){b.textContent=UPI_ID;});
 }
 function copyNo(){
   var b=$("cp");
   if(!navigator.clipboard){b.textContent="Number: "+PHONE;return;}
   navigator.clipboard.writeText(PHONE).then(function(){b.textContent="✅ Number Copied";},function(){b.textContent="Number: "+PHONE;});
 }
-function makeUPILinkAmount(amt, packageName){
-  var params="pa="+encodeURIComponent(UPI_ID)+
-    "&pn="+encodeURIComponent(UPI_PAYEE_NAME || BRAND_NAME)+
-    "&am="+encodeURIComponent(amt)+
-    "&cu=INR"+
-    "&tn="+encodeURIComponent(BRAND_NAME+" order");
+function makeUPILinkAmount(amt, orderId, packageName){
+  var uri = makeUPIUri(amt, orderId);
   if(packageName&&/Android/i.test(navigator.userAgent)){
-    return "intent://upi/pay?"+params+"#Intent;scheme=upi;package="+packageName+";end";
+    return "intent://upi/pay?"+uri.slice("upi://pay?".length)+"#Intent;scheme=upi;package="+packageName+";end";
   }
-  return "upi://pay?"+params;
+  return uri;
 }
 function newOrder(){
   cart={};
@@ -1266,12 +1320,7 @@ window.addEventListener("storage", function(e){
 
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("ov").className==="show")closeIt();});
 loadProductsFromServer().then(function(){
-  if(HAS_API){
-    connectStoreWs();
-    setInterval(function(){
-      if(document.visibilityState==="visible" && (!storeWs || storeWs.readyState!==1)) loadProductsFromServer();
-    }, 15000);
-  }
+  if(HAS_API) connectStoreWs();
 });
 </script>
 </body>

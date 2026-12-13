@@ -1,4 +1,4 @@
-const CACHE_NAME = "hc-admin-v2";
+const CACHE_NAME = "hc-admin-v3";
 const SHELL_URLS = [
   "/admin",
   "/admin.html",
@@ -40,5 +40,54 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() => caches.match(req).then((cached) => cached || caches.match("/admin")))
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  if (event.data) {
+    try { payload = event.data.json(); }
+    catch { payload = { title: "🔔 New Order Alert", body: event.data.text() }; }
+  }
+  const title = payload.title || "🛎️ HOSTEL CRAVING — New Order";
+  const body = payload.body || "Naya order aaya hai! Admin panel kholkar verify karein.";
+  const targetUrl = payload.url || "/admin#orders";
+  const tag = payload.tag || "hc-new-order";
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, {
+        body,
+        icon: "/admin-icon-192.png",
+        badge: "/admin-icon-192.png",
+        tag,
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [300, 120, 300, 120, 400],
+        data: { url: targetUrl, orderId: payload.orderId || "" }
+      }),
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => {
+          try {
+            client.postMessage({ type: "push_order", orderId: payload.orderId || "" });
+          } catch {}
+        });
+      })
+    ])
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/admin#orders";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.includes("/admin")) {
+          if ("focus" in client) return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    })
   );
 });

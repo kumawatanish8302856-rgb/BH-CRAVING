@@ -3,6 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { WebSocketServer } = require("ws");
+const webpush = require("web-push");
 const { neon } = require("@neondatabase/serverless");
 
 const PORT = Number(process.env.PORT || 8000);
@@ -17,6 +18,8 @@ if (!process.env.DATABASE_URL) {
 }
 
 const sql = neon(process.env.DATABASE_URL);
+let vapidPublicKey = process.env.VAPID_PUBLIC_KEY || "";
+let vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || "";
 
 const DEFAULT_FOOD = [
   { id: "p1", n: "Uncle Chipps Spicy Treat", p: 30, q: 50, e: "", img: "uncle-chipps-spicy-treat.jpg", sellerPhone: MAIN_PHONE, sellerName: BRAND_NAME },
@@ -82,6 +85,44 @@ async function initDb() {
       );
     }
   }
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  `);
+
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      subscription JSONB NOT NULL,
+      created_at BIGINT NOT NULL
+    )
+  `);
+
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    const existing = await sql.query(`SELECT value FROM app_settings WHERE key = 'vapid_keys'`);
+    if (existing.length) {
+      try {
+        const parsed = JSON.parse(existing[0].value);
+        vapidPublicKey = parsed.publicKey || "";
+        vapidPrivateKey = parsed.privateKey || "";
+      } catch {}
+    }
+    if (!vapidPublicKey || !vapidPrivateKey) {
+      const generated = webpush.generateVAPIDKeys();
+      await sql.query(
+        `INSERT INTO app_settings (key, value) VALUES ('vapid_keys', $1) ON CONFLICT (key) DO NOTHING`,
+        [JSON.stringify(generated)]
+      );
+      const reread = await sql.query(`SELECT value FROM app_settings WHERE key = 'vapid_keys'`);
+      const parsed = JSON.parse(reread[0].value);
+      vapidPublicKey = parsed.publicKey;
+      vapidPrivateKey = parsed.privateKey;
+    }
+  }
+  webpush.setVapidDetails("mailto:admin@hostelcraving.local", vapidPublicKey, vapidPrivateKey);
+
   console.log("Neon Postgres tables ready.");
 }
 
@@ -242,6 +283,36 @@ function notifyOrderVerified(order) {
   broadcastAll({ type: "products_updated", action: "stock_deducted" });
 }
 
+async function sendWebPushToAdmins(payload) {
+  if (!vapidPublicKey || !vapidPrivateKey) return 0;
+  let rows = [];
+  try {
+    rows = await sql.query(`SELECT endpoint, subscription FROM push_subscriptions`);
+  } catch {
+    return 0;
+  }
+  if (!rows.length) return 0;
+  const body = JSON.stringify(payload);
+  let sent = 0;
+  await Promise.allSettled(
+    rows.map(async (row) => {
+      let sub = row.subscription;
+      if (typeof sub === "string") {
+        try { sub = JSON.parse(sub); } catch { return; }
+      }
+      try {
+        await webpush.sendNotification(sub, body, { urgency: "high", TTL: 300 });
+        sent++;
+      } catch (err) {
+        if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+          await sql.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [row.endpoint]).catch(() => {});
+        }
+      }
+    })
+  );
+  return sent;
+}
+
 async function handleApi(req, res, urlObj) {
   const p = urlObj.pathname;
   const m = req.method;
@@ -250,6 +321,38 @@ async function handleApi(req, res, urlObj) {
     if (m === "GET" && p === "/api/health") {
       await sql.query("SELECT 1");
       return sendJson(res, 200, { ok: true, db: "neon" });
+    }
+
+    if (m === "GET" && p === "/api/push/vapid-key") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      return sendJson(res, 200, { publicKey: vapidPublicKey });
+    }
+
+    if (m === "POST" && p === "/api/push/subscribe") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const b = await readBody(req);
+      const sub = b && b.subscription;
+      if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+        return sendJson(res, 400, { error: "Invalid push subscription" });
+      }
+      await sql.query(
+        `INSERT INTO push_subscriptions (endpoint, subscription, created_at)
+         VALUES ($1, $2::jsonb, $3)
+         ON CONFLICT (endpoint) DO UPDATE SET subscription = EXCLUDED.subscription, created_at = EXCLUDED.created_at`,
+        [String(sub.endpoint), JSON.stringify(sub), Date.now()]
+      );
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (m === "POST" && p === "/api/push/test") {
+      if (!isAdminReq(req)) return sendJson(res, 403, { error: "Admin PIN required" });
+      const sent = await sendWebPushToAdmins({
+        title: "🔔 HOSTEL CRAVING Test Alert",
+        body: "Background order notifications active hain — naya order aate hi phone bajega!",
+        url: "/admin#orders",
+        tag: "hc-test-alert"
+      });
+      return sendJson(res, 200, { ok: true, sent });
     }
 
     if (m === "GET" && p === "/api/products") {
@@ -414,7 +517,16 @@ async function handleApi(req, res, urlObj) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9::jsonb, $10) RETURNING *`,
         [id, customerName, customerPhone, hostel, room, method, total, otp2, JSON.stringify(orderItems), now]
       );
-      broadcastAdmins({ type: "order_created", order: mapOrder(insertedRows[0], false) });
+      const createdOrder = mapOrder(insertedRows[0], false);
+      broadcastAdmins({ type: "order_created", order: createdOrder });
+      const itemSummary = orderItems.map((it) => `${it.name} x${it.qty}`).join(", ");
+      sendWebPushToAdmins({
+        title: `🛎️ New Order — ${createdOrder.hostel} Room ${createdOrder.room} (₹${createdOrder.total})`,
+        body: `${createdOrder.customerName} (${createdOrder.customerPhone}) · ${itemSummary}`,
+        orderId: createdOrder.id,
+        url: "/admin#orders",
+        tag: "hc-order-" + createdOrder.id
+      }).catch(() => {});
       return sendJson(res, 201, { order: mapOrder(insertedRows[0], true) });
     }
 
