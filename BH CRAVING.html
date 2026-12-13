@@ -745,9 +745,7 @@ a.upi-app:hover{background:#dbeafe}
       </div>
       <span>HOSTEL CRAVING</span>
     </div>
-    <div class="nav-actions">
-      <a class="support-chip" href="tel:8302856814">📞 Soham · 8302856814</a>
-    </div>
+    <div class="nav-actions"></div>
   </div>
 </nav>
 
@@ -787,6 +785,7 @@ a.upi-app:hover{background:#dbeafe}
 </div>
 
 <script src="qrcode.min.js"></script>
+<script>if(!window.QRCode){document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>');}</script>
 <script>
 // ====== SETTINGS ======
 var BRAND_NAME = "HOSTEL CRAVING";
@@ -1133,7 +1132,7 @@ function showOrderSuccessModal(ord, itemsText){
     '<div class="otp-box">'+
       '<div style="font-size:12.5px;font-weight:750;color:var(--blue-dark)">🔐 DELIVERY VERIFICATION CODE</div>'+
       '<div class="otp-code">'+escapeHTML(otp2)+'</div>'+
-      '<div style="font-size:12.5px;color:var(--muted)">Delivery ke time <b>Soham</b> ko ye 2-digit number batayein. Verify hote hi order complete ho jayega!</div>'+
+      '<div style="font-size:12.5px;color:var(--muted)">Delivery ke time ye 2-digit number batayein. Verify hote hi order complete ho jayega!</div>'+
       '<div id="liveOrderStatus"><span class="status-pill pending">⏳ Waiting for delivery verification</span></div>'+
     '</div>';
 
@@ -1147,9 +1146,8 @@ function showOrderSuccessModal(ord, itemsText){
     "Payment: "+m;
 
   var bottom =
-    '<div class="note"><b>'+escapeHTML(ord.hostel)+' · Room '+escapeHTML(ord.room)+'</b> · '+escapeHTML(ord.customerName)+' ('+escapeHTML(ord.customerPhone)+')<br>'+(m==="Online"?'Payment ke baad screenshot WhatsApp par bhej dein.':'Soham ko WhatsApp par order alert bhejkar confirm karein.')+'<br>Soham Contact: <b>'+escapeHTML(PHONE)+'</b></div>'+
-    '<button class="alt" style="width:100%" onclick="copyNo()" id="cp">📋 Copy Soham Number</button>'+
-    '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/91'+encodeURIComponent(PHONE)+'?text='+encodeURIComponent(waText)+'">📲 Send Order Alert to Soham on WhatsApp</a>'+
+    '<div class="note"><b>'+escapeHTML(ord.hostel)+' · Room '+escapeHTML(ord.room)+'</b> · '+escapeHTML(ord.customerName)+' ('+escapeHTML(ord.customerPhone)+')<br>'+(m==="Online"?'Payment ke baad screenshot WhatsApp par bhej dein.':'WhatsApp par order details bhejkar confirm karein.')+'</div>'+
+    '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/91'+encodeURIComponent(PHONE)+'?text='+encodeURIComponent(waText)+'">📲 Place Order on WhatsApp</a>'+
     '<div class="row"><button onclick="newOrder()">Done / New Order</button></div>';
 
   show(modalHead("Order Placed!")+stepsHTML(3,["1. Details","2. Payment","3. 2-Digit Code"])+top+otpSection+bottom);
@@ -1256,19 +1254,22 @@ function makeUPIUri(amt, orderId){
 }
 function makeQR(amt, orderId){
   var q=$("qr");
+  if(!q) return;
   var payAmt = amt || total();
   if(UPI_ID && window.QRCode){
-    q.className="qr";
-    q.innerHTML="";
-    new QRCode(q,{
-      text:makeUPIUri(payAmt, orderId),
-      width:188,
-      height:188,
-      colorDark:"#0f172a",
-      colorLight:"#ffffff",
-      correctLevel:QRCode.CorrectLevel.M
-    });
-    return;
+    try{
+      q.className="qr";
+      q.innerHTML="";
+      new QRCode(q,{
+        text:makeUPIUri(payAmt, orderId),
+        width:188,
+        height:188,
+        colorDark:"#0f172a",
+        colorLight:"#ffffff",
+        correctLevel:QRCode.CorrectLevel.M
+      });
+      return;
+    }catch(e){}
   }
   if(QR_IMAGE){
     q.className="qr has-img";
